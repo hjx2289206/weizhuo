@@ -3,6 +3,9 @@
 import AppIcon from './AppIcon.vue'
 import { soundOn, toggleSound, unlockAudio } from '../sound'
 
+/** `label` shows the switch as a labelled row, e.g. inside the table's overflow menu. */
+defineProps<{ label?: boolean }>()
+
 const on = soundOn
 
 function click(): void {
@@ -15,6 +18,7 @@ function click(): void {
 <template>
   <button
     class="sound-toggle"
+    :class="{ 'has-label': label }"
     type="button"
     :aria-pressed="on"
     :title="on ? '关闭音效' : '开启音效'"
@@ -22,5 +26,6 @@ function click(): void {
     @click="click"
   >
     <AppIcon :name="on ? 'volume' : 'muted'" />
+    <span v-if="label" class="sound-toggle-label">{{ on ? '音效已开' : '音效已关' }}</span>
   </button>
 </template>

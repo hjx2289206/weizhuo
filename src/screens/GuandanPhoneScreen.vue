@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import CardTableBoard from '../components/CardTableBoard.vue'
-import BrandMark from '../components/BrandMark.vue'
+import CardTableFrame from '../components/CardTableFrame.vue'
+import ReadyTable from '../components/ReadyTable.vue'
 import GameTools from '../components/GameTools.vue'
 import { inject } from 'vue'
 import { GAME_TOOLS } from '../gameTools'
@@ -16,13 +17,8 @@ import HandSortControl from '../components/HandSortControl.vue'
 import GuandanExchange from '../components/GuandanExchange.vue'
 import GuandanExchangeNotice from '../components/GuandanExchangeNotice.vue'
 import SoundToggle from '../components/SoundToggle.vue'
-import SeatCountControl from '../components/SeatCountControl.vue'
-import TurnTimerControl from '../components/TurnTimerControl.vue'
-import NicknameEditor from '../components/NicknameEditor.vue'
 import HostTools from '../components/HostTools.vue'
-import PhraseBanner from '../components/PhraseBanner.vue'
 import QuickPhraseControl from '../components/QuickPhraseControl.vue'
-import RobotIcon from '../components/RobotIcon.vue'
 import SeatRequestPanel from '../components/SeatRequestPanel.vue'
 import { useDealAnimation } from '../useDealAnimation'
 import { useHandMotion } from '../useHandMotion'
@@ -33,7 +29,7 @@ import { useGuandanView } from './useGuandanView'
 const props = defineProps<{ game: GameController }>()
 const tools = inject(GAME_TOOLS)
 function showResult(): void { if (tools) tools.resultOpen.value = true }
-const { state, connected, busy, selected, roomCode, phrase } = props.game
+const { state, connected, busy, selected } = props.game
 const stageEl = ref<HTMLElement | null>(null)
 const dealMotion = useDealAnimation(state)
 useHandMotion(state, stageEl, dealMotion, false)
@@ -86,7 +82,6 @@ const {
 } = view
 
 const isHost = computed(() => state.value?.isHost === true)
-const turnLimitText = computed(() => state.value?.turnLimitSeconds ? `${state.value.turnLimitSeconds} 秒/回合` : '不计时')
 const pendingRequests = computed(() => state.value?.seatRequests ?? [])
 const joined = computed(() => state.value?.role === 'player' && state.value.selfSeat != null)
 /** Local-only ordering; Guandan sorts by the live level before combination grouping. */
@@ -103,33 +98,6 @@ const eligibleIds = computed<readonly string[] | null>(() => privateAction.value
 
 const counterOpen = ref(false)
 const counterReady = computed(() => phase.value === 'playing' || phase.value === 'finished')
-
-/* --------------------------------------------------------------- invites */
-const inviteLink = ref('')
-const manualLink = ref(false)
-const copyState = ref('')
-
-function shareSeat(seat: number): void {
-  inviteLink.value = props.game.inviteUrl(seat)
-  manualLink.value = false
-  copyState.value = ''
-  void copyInvite()
-}
-
-async function copyInvite(): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(inviteLink.value)
-    copyState.value = '已复制邀请链接'
-    manualLink.value = false
-  } catch {
-    copyState.value = '请长按下面的链接手动复制'
-    manualLink.value = true
-  }
-}
-
-function selectInviteInput(): void {
-  document.querySelector<HTMLInputElement>('.phone-invite-url')?.select()
-}
 
 /* ---------------------------------------------------------- screen / gate */
 const phoneScreen = useGameScreen()
@@ -159,13 +127,7 @@ function onReady(): void {
   run(props.game.ready)
 }
 
-function rename(name: string): void {
-  run(() => props.game.renameSelf(name))
-}
 
-function setTurnTimer(seconds: number): void {
-  run(() => props.game.setTurnTimer(seconds))
-}
 
 function decide(requestId: string, approve: boolean): void {
   run(() => props.game.decideSeatRequest(requestId, approve))
@@ -181,21 +143,14 @@ function again(): void {
 </script>
 
 <template>
-  <div class="phone-table-screen guandan-phone-screen" data-game="guandan" :data-phase="phase">
-    <PhraseBanner :phrase="phrase" />
-    <header class="phone-table-header guandan-phone-header">
-      <div class="hand-brand">
-        <BrandMark />
-        <span class="brand">掼蛋</span>
-        <span v-if="roomCode" class="room-badge">房间 <strong>{{ roomCode }}</strong></span>
-      </div>
+  <CardTableFrame class="guandan-phone-screen" data-game="guandan" :game="props.game" title="掼蛋" :phase="phase" @leave="leave">
+    <template #info>
       <span class="phone-own-identity">
         <span class="phone-player-avatar is-self" :title="selfName" :aria-label="selfName">{{ selfInitial }}</span>
       </span>
-      <span class="connection" :class="{ online: connected }">
-        <i class="connection-dot"></i>{{ connected ? '已连接' : '连接中' }}
-      </span>
       <span class="guandan-level-chip">{{ levelText }}</span>
+    </template>
+    <template #tools>
       <AutoPlayControl :view="view" :busy="busy" :connected="connected" />
       <QuickPhraseControl :busy="busy" :connected="connected" @say="sayPhrase" />
       <HostTools
@@ -210,104 +165,34 @@ function again(): void {
         @remove-offline="removeOfflineSeats"
         @dissolve="dissolveRoom"
       />
-      <SoundToggle />
+    </template>
+    <template #more>
       <button
-        class="counter-toggle" aria-label="记牌器"
+        class="counter-toggle table-more-row" aria-label="记牌器"
         type="button"
+        data-closes-menu
         :aria-pressed="counterOpen"
         :disabled="!counterReady"
         :title="counterReady ? '打开记牌器' : '开局后可记牌'"
         @click="counterOpen = !counterOpen"
-      ><AppIcon name="counter" /><span>记牌器</span></button>
-      <button class="button small ghost" type="button" :disabled="busy" @click="leave" aria-label="返回大厅"><AppIcon name="home" /><span>返回大厅</span></button>
-      <GameTools :game="props.game" />
-    </header>
+      ><AppIcon name="counter" /><span>记牌器</span><small v-if="!counterReady">开局后可用</small></button>
+      <SoundToggle class="table-more-row" label />
+      <GameTools class="table-more-row" :game="props.game" label="设置与规则" />
+    </template>
 
-    <CardTableBoard :state="state" :deal="dealMotion" :self-hint="phase === 'finished' ? (matchWinner != null ? '整场结束' : '本副结束') : turnText"><GuandanExchangeNotice :view="view" /></CardTableBoard>
-
-    <div v-if="phase === 'lobby'" class="phone-lobby">
-      <div class="player-identity">
-        <span class="identity-avatar">{{ (mySeat?.name ?? '我').slice(0, 1) }}</span>
-        <div>
-          <strong>{{ mySeat?.name ?? '我' }}</strong>
-          <small>{{ isHost ? '房主' : '玩家' }} · {{ mySeat?.ready ? '已准备' : '未准备' }} · {{ turnLimitText }}</small>
-        </div>
-      </div>
-      <NicknameEditor :name="mySeat?.name ?? null" :busy="busy" @save="rename" />
-      <button class="button primary" type="button" :disabled="busy || !connected || autoPlayEnabled" @click="onReady">
-        {{ autoPlayEnabled ? '托管已准备' : mySeat?.ready ? '取消准备' : '准备' }}
-      </button>
-      <button v-if="isHost" class="button primary" type="button" :disabled="busy || !view.canStart.value" @click="run(props.game.start)">
-        开始游戏
-      </button>
-      <SeatCountControl :game="props.game" />
-      <TurnTimerControl
-        v-if="isHost"
-        :seconds="state?.turnLimitSeconds ?? 0"
-        :busy="busy"
-        @change="setTurnTimer"
-      />
-      <p class="start-status" role="status">{{ view.startStatus.value }}</p>
-      <button v-if="isHost && seats.some(s => s.name === null)" class="button ghost fill-bots" type="button" :disabled="busy || !automation.available" @click="run(() => props.game.fillBots())">用机器人补齐空位</button>
-      <ul v-if="isHost" class="score-list">
-        <li v-for="seat in seats.filter((entry) => entry.id !== (state?.selfSeat ?? 0))" :key="seat.id" class="score-row">
-          <span>{{ seat.id + 1 }} 号座 · {{ seat.name ?? '待加入' }}</span>
-          <template v-if="canAddBot(seat.id)">
-            <button
-              class="button small ghost automation-button"
-              type="button"
-              :disabled="busy"
-              @click="addBot(seat.id, { strength: 'strong' })"
-            >
-              <RobotIcon />
-              <span>强机器人</span>
-            </button>
-            <button
-              class="button small ghost automation-button"
-              type="button"
-              :disabled="busy"
-              @click="addBot(seat.id, { strength: 'easy' })"
-            >
-              <RobotIcon />
-              <span>易机器人</span>
-            </button>
-          </template>
-          <button
-            v-else-if="canRemoveBot(seat.id)"
-            class="button small ghost automation-button is-active"
-            type="button"
-            :disabled="busy"
-            @click="removeBot(seat.id)"
-          >
-            <RobotIcon />
-            <span>移除机器人</span>
-          </button>
-          <button class="button small ghost" type="button" @click="shareSeat(seat.id)"><AppIcon name="share" />邀请</button>
-        </li>
-      </ul>
-      <p v-if="isHost && !automation.available" class="automation-status muted">
-        {{ automation.message ?? '机器人不可用：本机没有可用的 DanLM 运行环境。' }}
-      </p>
-      <p v-if="copyState" class="muted">{{ copyState }}</p>
-      <input
-        v-if="manualLink"
-        class="invite-url phone-invite-url"
-        type="text"
-        readonly
-        :value="inviteLink"
-        aria-label="邀请链接"
-        @focus="selectInviteInput"
-      />
-      <p class="muted">4 人两副牌；同队为 1+3 / 2+4 号座（本局你在 {{ (state?.selfSeat ?? 0) + 1 }} 号座）。</p>
-    </div>
-
+    <ReadyTable
+      v-if="phase === 'lobby'"
+      :game="props.game"
+      :view="view"
+      bot-engine="DanLM"
+      :note="`4 人两副牌；1+3 号座、2+4 号座各为一队，你在 ${(state?.selfSeat ?? 0) + 1} 号座。`"
+      @ready="onReady"
+    />
     <template v-else>
-
+      <CardTableBoard :state="state" :deal="dealMotion" :self-hint="phase === 'finished' ? (matchWinner != null ? '整场结束' : '本副结束') : turnText"><GuandanExchangeNotice :view="view" /></CardTableBoard>
       <GuandanExchange compact :game="props.game" :view="view" />
-
-      <GuandanActions v-if="phase === 'playing'" class="phone-table-actions" :game="props.game" :view="view" :actions="actions" />
-
-
+      <div v-if="phase === 'playing' && autoPlayEnabled" class="phone-table-actions table-autoplay-note" role="status">托管中，机器人替你出牌；点右上角「取消托管」接回</div>
+      <GuandanActions v-else-if="phase === 'playing'" class="phone-table-actions" :game="props.game" :view="view" :actions="actions" />
       <div ref="stageEl" class="phone-own-hand">
         <HandSortControl
           v-if="myHand.length > 0"
@@ -324,15 +209,9 @@ function again(): void {
           :eligible-ids="eligibleIds"
         />
       </div>
-
-
       <div v-if="phase === 'finished'" class="result-reopen"><button class="review-button" type="button" @click="showResult"><AppIcon name="trophy" />查看本副结算</button></div>
     </template>
-
-
-
     <SeatRequestPanel v-if="isHost && pendingRequests.length" :requests="pendingRequests" :busy="busy" @decide="decide" />
-
     <CounterFloat
       v-if="counterOpen"
       :hand="handSort.displayHand.value"
@@ -342,12 +221,6 @@ function again(): void {
       :level-rank="playedLevel"
       @close="counterOpen = false"
     />
-
-    <footer class="phone-footer">
-      <span>桌游合集 · 掼蛋</span>
-      <span>{{ phaseText }}</span>
-    </footer>
-
     <div v-if="showPhoneGate" class="phone-screen-gate" role="dialog" aria-label="横屏牌局">
       <div class="phone-screen-panel">
         <AppIcon class="phone-rotate-icon" name="rotate" />
@@ -366,5 +239,5 @@ function again(): void {
         <button class="gate-leave" type="button" @click="leave" aria-label="返回大厅"><AppIcon name="home" /><span>返回大厅</span></button>
       </div>
     </div>
-  </div>
+  </CardTableFrame>
 </template>

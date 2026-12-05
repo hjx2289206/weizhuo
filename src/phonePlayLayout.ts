@@ -4,7 +4,10 @@ export interface PhonePlayLayout {
   cardWidth: number; step: number; rowStep: number; columns: number;
 }
 
-/** Public plays have their own board regions, independent of names and avatar widths. */
+/**
+ * Public plays have their own board regions, independent of names and avatar widths.
+ * Side plays hang from the top of their region, right under the seat that threw them.
+ */
 export function phonePlayLayout(size: { width: number; height: number }, position: PhonePlayPosition, count: number, seats: number): PhonePlayLayout {
   const w = Math.max(120, size.width), h = Math.max(90, size.height), edge = 6;
   const side = position === 'left' || position === 'right';
@@ -17,7 +20,7 @@ export function phonePlayLayout(size: { width: number; height: number }, positio
   if (count === 0) {
     const width = Math.min(86, regionW), height = Math.min(34, regionH);
     return { x: side ? position === 'right' ? regionX + regionW - width : regionX : regionX + (regionW - width) / 2,
-      y: position === 'self' ? h - edge - height : regionY + (side ? (regionH - height) / 2 : 0),
+      y: position === 'self' ? h - edge - height : regionY,
       width, height, cardWidth: width, step: width, rowStep: height, columns: 1 };
   }
   let cardWidth = splitCenter ? 39 : 46;
@@ -31,6 +34,6 @@ export function phonePlayLayout(size: { width: number; height: number }, positio
   const rowStep = rows > 1 ? Math.min(cardWidth * .5, (regionH - cardWidth * 1.44) / (rows - 1)) : cardWidth * .5;
   const width = cardWidth + (columns - 1) * step, height = cardWidth * 1.44 + (rows - 1) * rowStep;
   return { x: side ? position === 'right' ? regionX + regionW - width : regionX : regionX + (regionW - width) / 2,
-    y: position === 'self' ? h - edge - height : regionY + (side ? (regionH - height) / 2 : 0),
+    y: position === 'self' ? h - edge - height : regionY,
     width, height, cardWidth, step, rowStep, columns };
 }

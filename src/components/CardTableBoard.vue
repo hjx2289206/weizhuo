@@ -44,7 +44,7 @@ const bottom = computed(() => props.state?.game === 'doudizhu' ? props.state.bot
     <div v-if="state?.game === 'doudizhu' && state.phase !== 'lobby'" class="phone-bottom-cards" role="group" aria-label="本局底牌"><span v-for="(card, i) in bottom.length ? bottom : [null, null, null]" :key="i" class="phone-bottom-card" :aria-label="card ? undefined : '未知底牌'" :class="{ 'is-red': card && bottomCardText(card).red }">{{ card ? bottomCardText(card).text : '?' }}</span></div>
     <slot />
     <div v-for="lane in lanes" :key="lane.position" :class="[...(guandan ? ['guandan-seat', `guandan-seat--${lane.position}`] : ['phone-opponent', `is-${lane.position}`]), { 'is-active': state?.turn === lane.seat?.id, offline: lane.seat?.name && !lane.seat.connected && !lane.seat.isBot && !lane.seat.autoPlay }]" :data-seat-id="lane.seat?.id">
-      <span class="phone-player-badge"><span class="phone-player-avatar" :class="{ 'is-landlord': lane.seat && landlord(lane.seat.id), 'is-partner': guandan && lane.position === 'top' }" :title="lane.seat?.name || '待加入'" :aria-label="seatAria(lane.seat)">{{ (lane.seat?.name || '待').slice(0, 1) }}<AppIcon v-if="lane.seat && landlord(lane.seat.id)" class="landlord-mark" name="crown" /><span v-if="lane.seat?.isBot" class="robot-marker" role="img" :aria-label="lane.seat.botTier === 'easy' ? '易机器人' : '强机器人'"><RobotIcon /></span></span><span class="opponent-count">{{ !lane.seat?.name ? '待加入' : state?.phase === 'lobby' ? lane.seat.ready ? '已准备' : '未准备' : `剩 ${lane.seat.count} 张` }}</span></span>
+      <span class="phone-player-badge"><span class="phone-player-avatar" :class="{ 'is-landlord': lane.seat && landlord(lane.seat.id), 'is-partner': guandan && lane.position === 'top' }" :title="lane.seat?.name || '待加入'" :aria-label="seatAria(lane.seat)">{{ (lane.seat?.name || '待').slice(0, 1) }}<AppIcon v-if="lane.seat && landlord(lane.seat.id)" class="landlord-mark" name="crown" /><span v-if="lane.seat?.isBot" class="robot-marker" role="img" :aria-label="lane.seat.botTier === 'easy' ? '易机器人' : '强机器人'"><RobotIcon /></span></span><span class="phone-seat-text"><span v-if="lane.seat?.name" class="phone-player-name">{{ lane.seat.name }}</span><span class="opponent-count">{{ !lane.seat?.name ? '待加入' : state?.phase === 'lobby' ? lane.seat.ready ? '已准备' : '未准备' : `剩 ${lane.seat.count} 张` }}</span></span></span>
       <span v-if="lane.seat?.name && !lane.seat.connected && !lane.seat.isBot && !lane.seat.autoPlay" class="seat-offline">离线</span>
       <span v-if="lane.seat?.autoPlay && !lane.seat.isBot" class="automation-status">托管中</span>
       <span v-if="state?.game === 'guandan' && lane.seat && state.guandan.finishOrder.includes(lane.seat.id)" class="guandan-finish-tag">{{ ['头游', '二游', '三游', '末游'][state.guandan.finishOrder.indexOf(lane.seat.id)] }}</span>
@@ -59,6 +59,6 @@ const bottom = computed(() => props.state?.game === 'doudizhu' ? props.state.bot
 </template>
 
 <style scoped>
-.watch-bottom-seat { position: absolute; z-index: 3; left: 50%; bottom: 6px; transform: translateX(-50%); }
+.watch-bottom-seat { position: absolute; z-index: 3; left: 8px; bottom: 6px; }
 .watch-bottom-seat.is-current .phone-player-avatar { border-color: #b99e5f; box-shadow: 0 0 0 3px #cfb56d47; }
 </style>
