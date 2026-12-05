@@ -11,7 +11,7 @@ import AppIcon from './AppIcon.vue'
 import { SITE_SCREEN } from '../siteScreen'
 import { releaseDocumentFullscreen } from '../usePhoneScreen'
 
-const props = defineProps<{ game: GameController }>()
+const props = defineProps<{ game: GameController; label?: string }>()
 const tools = inject(GAME_TOOLS)
 const menuOpen = ref(false)
 const rulesOpen = ref(false)
@@ -78,7 +78,7 @@ async function toggleSpectatorPhrases(): Promise<void> {
 <template>
   <nav class="game-tools" aria-label="显示与游戏工具">
     <GameTutorialButton v-if="game.mode.value !== 'home' && game.gameKind.value" :game="game.gameKind.value" :opposed="(game.gameKind.value === 'xiangqi' || game.gameKind.value === 'chess') && game.state.value?.roomMode === 'tablet' && !game.state.value?.boardAi?.config" :live="!!game.state.value && !['lobby', 'finished'].includes(game.state.value.phase)" />
-    <button type="button" class="tool-button tools-trigger" aria-label="工具" title="工具" :class="{ 'has-active-lock': awake?.active.value }" :aria-expanded="menuOpen" @click="menuOpen = true"><AppIcon name="settings" /><span v-if="awake?.active.value" class="tool-active-dot" aria-label="屏幕常亮中"></span></button>
+    <button type="button" class="tool-button tools-trigger" aria-label="工具" title="工具" :class="{ 'has-active-lock': awake?.active.value }" :aria-expanded="menuOpen" @click="menuOpen = true"><AppIcon name="settings" /><span v-if="label" class="tools-trigger-label">{{ label }}</span><span v-if="awake?.active.value" class="tool-active-dot" aria-label="屏幕常亮中"></span></button>
     <DialogShell v-if="menuOpen" title="显示与对局" @close="menuOpen = false">
       <p class="tools-lead">调好屏幕，安心开局。</p>
       <div class="tools-menu-actions">

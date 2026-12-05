@@ -7,6 +7,7 @@ import './homeLayout.css';
 import './gameTools.css';
 import './resultStyles.css';
 import './junqi.css';
+import './cardTable.css';
 
 /**
  * Entry point. The embedded-browser check runs before anything else and, for a blocked

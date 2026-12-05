@@ -1,5 +1,5 @@
 // Shared vector artwork for UI controls and exported result cards.
-export type IconName = 'settings' | 'sun' | 'book' | 'history' | 'trophy' | 'download' | 'close' | 'left' | 'right' | 'play' | 'home' | 'fullscreen' | 'restore' | 'rotate' | 'undo' | 'chat' | 'crown' | 'sort' | 'counter' | 'share' | 'users' | 'check' | 'swap' | 'trash' | 'phone' | 'table' | 'bolt' | 'volume' | 'muted' | 'user' | 'cards' | 'clock' | 'plus' | 'minus' | 'copy'
+export type IconName = 'settings' | 'sun' | 'book' | 'history' | 'trophy' | 'download' | 'close' | 'left' | 'right' | 'play' | 'home' | 'fullscreen' | 'restore' | 'rotate' | 'undo' | 'chat' | 'crown' | 'sort' | 'counter' | 'share' | 'users' | 'check' | 'swap' | 'trash' | 'phone' | 'table' | 'bolt' | 'volume' | 'muted' | 'user' | 'cards' | 'clock' | 'plus' | 'minus' | 'copy' | 'more'
 export const ICON_PATHS: Record<IconName, string[]> = {
   // Eight identical teeth, rotated around the same centre as the circular hub.
   settings: ['M9.245 5.348L10.38 4.985L10.514 2.617L13.486 2.617L13.62 4.985L14.755 5.348L15.815 5.894L17.584 4.314L19.686 6.416L18.106 8.185L18.652 9.245L19.015 10.38L21.383 10.514L21.383 13.486L19.015 13.62L18.652 14.755L18.106 15.815L19.686 17.584L17.584 19.686L15.815 18.106L14.755 18.652L13.62 19.015L13.486 21.383L10.514 21.383L10.38 19.015L9.245 18.652L8.185 18.106L6.416 19.686L4.314 17.584L5.894 15.815L5.348 14.755L4.985 13.62L2.617 13.486L2.617 10.514L4.985 10.38L5.348 9.245L5.894 8.185L4.314 6.416L6.416 4.314L8.185 5.894Z', 'M15.2 12a3.2 3.2 0 1 1-6.4 0 3.2 3.2 0 0 1 6.4 0Z'],
@@ -32,4 +32,6 @@ export const ICON_PATHS: Record<IconName, string[]> = {
   clock: ['M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2'],
   plus: ['M12 5v14M5 12h14'], minus: ['M5 12h14'],
   copy: ['M9 9h12v12H9V9ZM15 6V3H3v12h3'],
+  // Three dots drawn as tiny arcs so the shared stroke width gives them their weight.
+  more: ['M5.5 12a1.2 1.2 0 1 1 0 .01M12 12a1.2 1.2 0 1 1 0 .01M18.5 12a1.2 1.2 0 1 1 0 .01'],
 }

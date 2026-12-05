@@ -307,6 +307,8 @@ function request(payload: { code: string; seat: number; name: string }): void {
       <div v-if="phase === 'lobby'" class="phone-lobby">
         <h2>{{ mySeat?.name ?? '我' }}</h2>
         <p class="muted">{{ (state?.selfSeat ?? 0) + 1 }} 号座 · {{ mySeat?.ready ? '已准备' : '未准备' }}</p>
+        <!-- Renaming belongs to the lobby: during play the status row keeps only identity and turn. -->
+        <NicknameEditor :name="mySeat?.name ?? null" :busy="busy" @save="rename" />
         <button class="button primary" type="button" :disabled="busy || !connected || autoPlayEnabled" @click="ready">
           {{ autoPlayEnabled ? '托管已准备' : mySeat?.ready ? '取消准备' : '准备' }}
         </button>
@@ -333,7 +335,6 @@ function request(payload: { code: string; seat: number; name: string }): void {
           >
             {{ phase === 'finished' ? (isGuandan ? gu.resultText.value : winnerText) : turnText }}
           </span>
-          <NicknameEditor :name="mySeat?.name ?? null" :busy="busy" @save="rename" />
         </div>
 
         <GuandanExchangeNotice v-if="isGuandan" :view="gu" />
