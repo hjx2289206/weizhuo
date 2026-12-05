@@ -5,9 +5,11 @@ import { GAME_DEFINITIONS, GAME_KINDS, isBoardGame, isGameKind } from '../shared
 import { GAME_NOTES, RULE_TABS } from '../src/gamePresentation';
 import { readResults } from '../src/resultHistory';
 
-test('every game is registered once and keeps its hall card and rules tab', () => {
-  assert.deepEqual([...GAME_KINDS].sort(), Object.keys(GAME_DEFINITIONS).sort());
-  assert.deepEqual([...GAME_KINDS].sort(), Object.keys(GAME_NOTES).sort());
+test('the catalog registers every public game and the internal Paodekuai engine', () => {
+  const registered = [...GAME_KINDS, 'paodekuai'].sort();
+  assert.deepEqual(Object.keys(GAME_DEFINITIONS).sort(), registered);
+  assert.deepEqual(Object.keys(GAME_NOTES).sort(), registered);
+  assert.equal(GAME_KINDS.some((game: string) => game === 'paodekuai'), false);
   assert.deepEqual(GAME_KINDS.filter(isBoardGame), ['xiangqi', 'go', 'gomoku', 'reversi', 'chess', 'junqi']);
   assert.deepEqual(GAME_KINDS.filter(game => !isBoardGame(game)), ['doudizhu', 'guandan']);
   assert.deepEqual(RULE_TABS, ['doudizhu', 'guandan', 'xiangqi', 'chess', 'go', 'gomoku', 'reversi', 'junqi']);

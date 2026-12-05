@@ -4,11 +4,14 @@
 
 import type { GameKind, RoomMode } from './protocol';
 
-/** Display order within each category in the hall. */
-export const GAME_KINDS = ['doudizhu', 'guandan', 'xiangqi', 'go', 'gomoku', 'reversi', 'chess', 'junqi'] as const satisfies readonly GameKind[];
+const publicGameKinds = ['doudizhu', 'guandan', 'xiangqi', 'go', 'gomoku', 'reversi', 'chess', 'junqi'] as const satisfies readonly GameKind[];
+/** Iteration yields public games only; membership can be tested with any registered game. */
+export const GAME_KINDS: typeof publicGameKinds & {
+  includes(game: GameKind, fromIndex?: number): boolean;
+} = publicGameKinds;
 const gameKindSet: ReadonlySet<unknown> = new Set(GAME_KINDS);
 
-export function isGameKind(value: unknown): value is GameKind {
+export function isGameKind(value: unknown): value is (typeof GAME_KINDS)[number] {
   return gameKindSet.has(value);
 }
 
@@ -73,6 +76,10 @@ export const GAME_DEFINITIONS = {
     deckCount: 2,
     brief: '四人两队两副牌，打到 A 并由已到 A 的一方打赢 A 即胜。',
     roomModes: ['tablet', 'phone'],
+  },
+  paodekuai: {
+    name: '跑得快', category: 'card', seatCount: 3, minSeats: 3, maxSeats: 3,
+    deckCount: 1, brief: '三人跑得快。', roomModes: ['tablet', 'phone'],
   },
 } as const satisfies Record<GameKind, GameDefinition>;
 

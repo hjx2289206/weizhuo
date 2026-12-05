@@ -411,6 +411,8 @@ for (const [mode, reason] of [['invalid', '没有这张牌'], ['empty', '当前�
   test(`An ${mode} bot action is reported once and the managed player can resume manually`, t => {
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 20_000 });
     const f = table(t, 'phone', MAX_SEATS, mode);
+    const engine: RoomGame = f.engine;
+    engine.timeoutAction = () => mode === 'invalid' ? { type: 'play', payload: { cards: ['unknown'] } } : null;
     const players = f.fill();
     f.ok(f.host, 'autoPlay', { enabled: true });
     f.start(players);

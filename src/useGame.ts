@@ -153,6 +153,7 @@ export function useGame() {
   const hintPlays = ref<HintPlay[]>([]);
   const hintIndex = ref(0);
   let hintRequestInFlight = false;
+  let paodekuaiHintRequest: { id: string; turn: string | null } | null = null;
   /** Read-only public preview of a room the user asked to inspect. */
   const roomInfo = ref<RoomSummary | null>(null);
   /** Latest answer to this client's own seat-replacement request. */
@@ -464,17 +465,17 @@ export function useGame() {
     }
   }
 
-  async function request(type: ClientMessageType, payload: ClientPayload, timeoutMs = REQUEST_TIMEOUT_MS): Promise<void> {
+  async function request(type: ClientMessageType, payload: ClientPayload, timeoutMs = REQUEST_TIMEOUT_MS, id?: string): Promise<void> {
     if (disposed) throw new TransportError('会话已关闭');
     await waitForOpen();
     if (disposed) throw new TransportError('会话已关闭');
-    const id = newId();
+    const requestId = id ?? newId();
     return new Promise<void>((resolve, reject) => {
-      const timer = window.setTimeout(() => settle(id, new TransportError('请求超时，请重试')), timeoutMs);
-      pending.set(id, { resolve, reject, timer });
+      const timer = window.setTimeout(() => settle(requestId, new TransportError('请求超时，请重试')), timeoutMs);
+      pending.set(requestId, { resolve, reject, timer });
       syncBusy();
-      if (!sendMessage({ id, type, payload })) {
-        settle(id, new TransportError('连接已断开，请重试'));
+      if (!sendMessage({ id: requestId, type, payload })) {
+        settle(requestId, new TransportError('连接已断开，请重试'));
       }
     });
   }
@@ -713,6 +714,11 @@ export function useGame() {
       case 'hint': {
         if (typeof message.id !== 'string') return;
         const snapshot = state.value;
+        if (snapshot?.game === 'paodekuai' || paodekuaiHintRequest?.id === message.id) {
+          if (paodekuaiHintRequest?.id !== message.id || paodekuaiHintRequest.turn === null || !pending.has(message.id) ||
+              paodekuaiHintRequest.turn !== paodekuaiHintTurn(snapshot)) return;
+          paodekuaiHintRequest.turn = null;
+        }
         const live = new Set(snapshot?.hand.map((card) => card.id) ?? []);
         const plays = Array.isArray(message.plays)
           ? message.plays.filter((play): play is HintPlay =>
@@ -733,7 +739,9 @@ export function useGame() {
         if (!canApply) return;
         if (plays.length === 0) {
           const mustFollow = snapshot.lastPlay != null && snapshot.lastPlay.seatId !== snapshot.selfSeat;
-          error.value = mustFollow ? '没有能管上的牌，只能不出' : '暂时没有可提示的出牌';
+          error.value = mustFollow
+            ? snapshot.game === 'paodekuai' ? '没有能管的牌，可以不要' : '没有能管上的牌，只能不出'
+            : '暂时没有可提示的出牌';
           return;
         }
         applyHintAt(0);
@@ -1236,6 +1244,23 @@ export function useGame() {
 
   /* ---- hints ---- */
 
+  function paodekuaiHintTurn(snapshot: Snapshot | null): string | null {
+    if (snapshot?.game !== 'paodekuai' || snapshot.phase !== 'playing' || snapshot.role !== 'player' ||
+        snapshot.selfSeat === null || snapshot.turn !== snapshot.selfSeat) return null;
+    const last = snapshot.lastPlay;
+    return JSON.stringify([
+      snapshot.code, snapshot.dealAnimation?.id, snapshot.selfSeat, snapshot.trickStartIndex, snapshot.tablePlays.length,
+      last?.seatId, last?.kind, last?.cards.map(card => card.id), snapshot.hand.map(card => card.id),
+    ]);
+  }
+
+  watch(() => paodekuaiHintTurn(state.value), (turn, previous) => {
+    if (turn === previous) return;
+    if (paodekuaiHintRequest) paodekuaiHintRequest.turn = null;
+    hintPlays.value = [];
+    hintIndex.value = 0;
+  }, { flush: 'sync' });
+
   /** Select one server suggestion without submitting it. The player still presses 出牌. */
   function applyHintAt(index: number): void {
     const play = hintPlays.value[index];
@@ -1251,13 +1276,18 @@ export function useGame() {
    */
   async function requestHint(): Promise<void> {
     if (hintRequestInFlight) return;
+    const turn = paodekuaiHintTurn(state.value);
+    if (state.value?.game === 'paodekuai' && turn === null) return;
+    const hint = turn === null ? null : { id: newId(), turn };
+    paodekuaiHintRequest = hint;
     hintRequestInFlight = true;
     try {
-      await request('hint', {});
+      await request('hint', {}, REQUEST_TIMEOUT_MS, hint?.id);
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : typeof caught === 'string' ? caught : '';
       if (message && !error.value) error.value = message;
     } finally {
+      if (paodekuaiHintRequest === hint) paodekuaiHintRequest = null;
       hintRequestInFlight = false;
     }
   }

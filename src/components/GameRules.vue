@@ -122,6 +122,7 @@ const REVERSI: RuleRow[] = [
 const RULE_ROWS: Record<GameKind, RuleRow[]> = {
   doudizhu: DOUDIZHU,
   guandan: GUANDAN,
+  paodekuai: [],
   xiangqi: XIANGQI,
   chess: CHESS,
   go: GO,
