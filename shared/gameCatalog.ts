@@ -79,7 +79,7 @@ export const GAME_DEFINITIONS = {
   },
   paodekuai: {
     name: '跑得快', category: 'card', seatCount: 3, minSeats: 3, maxSeats: 3,
-    deckCount: 1, brief: '三人跑得快。', roomModes: ['tablet', 'phone'],
+    deckCount: 1, brief: '长沙 16 张跑得快，默认有牌能管就得跟，先出完手牌获胜。', roomModes: ['tablet', 'phone'],
   },
 } as const satisfies Record<GameKind, GameDefinition>;
 

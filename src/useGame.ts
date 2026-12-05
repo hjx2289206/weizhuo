@@ -1,4 +1,4 @@
-import { getCurrentScope, onScopeDispose, ref, watch } from 'vue';
+import { computed, getCurrentScope, onScopeDispose, ref, watch } from 'vue';
 import type {
   ClientMessage,
   ClientMessageType,
@@ -20,6 +20,7 @@ import { isBoardAiGame, type BoardAiGame } from '../shared/boardAi';
 import type { BoardClockPreset } from '../shared/boardClock';
 import type { BoardUndoClientAction } from '../shared/boardUndo';
 import type { GomokuRule } from '../shared/stones';
+import type { PaodekuaiOptions } from '../shared/paodekuai';
 import {
   browserStores,
   forgetCredential,
@@ -39,6 +40,7 @@ import {
 import { attachGameSounds, receivesGameAudio, sfx } from './sound';
 import { HAPTIC_TURN, vibrate } from './haptics';
 import { createHeartbeat } from './connectionHeartbeat';
+import { paodekuaiSelection } from './paodekuaiSelection';
 
 type Mode = 'home' | 'table' | 'hand' | 'phone-table' | 'spectator';
 
@@ -149,6 +151,10 @@ export function useGame() {
   const seatId = ref<number | null>(null);
   const inviteBase = ref(location.origin);
   const selected = ref<string[]>([]);
+  const paodekuaiSelectionState = computed(() => {
+    const snapshot = state.value;
+    return snapshot?.game === 'paodekuai' ? paodekuaiSelection(snapshot, selected.value) : null;
+  });
   /** Latest private hint list and its cycling cursor. */
   const hintPlays = ref<HintPlay[]>([]);
   const hintIndex = ref(0);
@@ -1038,6 +1044,10 @@ export function useGame() {
     error.value = '';
     await request('stoneSetup', typeof setting === 'number' ? { size: setting } : { rule: setting });
   }
+  async function paodekuaiSetup(options: PaodekuaiOptions): Promise<void> {
+    error.value = '';
+    await request('paodekuaiSetup', { mustBeat: options.mustBeat, threeAceBomb: options.threeAceBomb });
+  }
   async function chessResign(side?: 0 | 1): Promise<void> { error.value = ''; await request('chessResign', side === undefined ? {} : { side }); }
   async function chessDraw(action: 'offer' | 'accept' | 'decline' | 'agree', side?: 0 | 1): Promise<void> { error.value = ''; await request('chessDraw', { action, ...(side === undefined ? {} : { side }) }); }
   async function xiangqiMove(from: number, to: number): Promise<void> { error.value = ''; await request('xiangqiMove', { from, to }); }
@@ -1432,6 +1442,8 @@ export function useGame() {
     seatId,
     inviteBase,
     selected,
+    paodekuaiSelectionState,
+    paodekuaiSetup,
     hintPlays,
     hintIndex,
     requestHint,

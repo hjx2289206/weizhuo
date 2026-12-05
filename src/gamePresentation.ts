@@ -4,7 +4,7 @@ import type { GameKind } from '../shared/protocol'
 export const GAME_NOTES: Record<GameKind, string> = {
   doudizhu: '3 人 · 1 副牌 · 地主对农民',
   guandan: '4 人 · 2 副牌 · 两两搭档',
-  paodekuai: '3 人 · 1 副牌',
+  paodekuai: '3 人 · 每人 16 张 · 先出完获胜',
   xiangqi: '双人同屏 / 联机 · 竖屏对弈',
   go: '9 / 13 / 19 路 · 数子法 · 基础 / 进阶教程',
   gomoku: '15 路无禁手 · 五子或以上连线获胜',
