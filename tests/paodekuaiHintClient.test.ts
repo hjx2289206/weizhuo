@@ -125,3 +125,42 @@ for (const [factor, update] of invalidations) {
     assert.deepEqual(game.selected.value, ['s5']);
   });
 }
+
+test('The Paodekuai controller sends settings and recomputes legal selection from the turn and selected IDs', async t => {
+  const { game, socket, receive } = controller(t);
+  assert.equal(game.paodekuaiSelectionState.value, null);
+  await receive({ ...snapshot, phase: 'lobby', isHost: true, turn: null });
+  const options = { mustBeat: false, threeAceBomb: true };
+  const setup = game.paodekuaiSetup(options);
+  await Promise.resolve();
+  const message = socket.sent.at(-1)!;
+  assert.equal(message.type, 'paodekuaiSetup');
+  assert.deepEqual(message.payload, options);
+  socket.deliver({ type: 'ack', id: message.id });
+  await setup;
+
+  await receive({ ...snapshot, firstPlay: true });
+  game.toggleCard('s4');
+  assert.deepEqual(game.paodekuaiSelectionState.value, { canPlay: false, canPass: false, reason: '第一手须带黑桃 3' });
+  game.toggleCard('s4');
+  game.toggleCard('s3');
+  assert.deepEqual(game.paodekuaiSelectionState.value, { canPlay: true, canPass: false, label: '单张' });
+
+  const play = game.playSelected();
+  await Promise.resolve();
+  const played = socket.sent.at(-1)!;
+  assert.equal(played.type, 'play');
+  assert.deepEqual(played.payload, { cards: ['s3'] });
+  socket.deliver({ type: 'ack', id: played.id });
+  await play;
+
+  await receive({ ...snapshot, lastPlay: { seatId: 2, kind: 'single', cards: [card('h3')] }, mayPass: true });
+  assert.deepEqual(game.paodekuaiSelectionState.value, { canPlay: false, canPass: true, reason: '管不上前一手牌' });
+  const pass = game.pass();
+  await Promise.resolve();
+  const passed = socket.sent.at(-1)!;
+  assert.equal(passed.type, 'pass');
+  assert.deepEqual(passed.payload, {});
+  socket.deliver({ type: 'ack', id: passed.id });
+  await pass;
+});

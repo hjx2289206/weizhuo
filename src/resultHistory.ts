@@ -26,7 +26,7 @@ export const HISTORY_LIMIT = 100
 
 /** Deliberately project only public information; never persist a snapshot or credential. */
 export function resultFromSnapshot(snapshot: Snapshot, date = new Date().toISOString()): ResultRecord | null {
-  if (snapshot.phase !== 'finished' || snapshot.game === 'paodekuai') return null
+  if (snapshot.phase !== 'finished') return null
   if (snapshot.game === 'go' || snapshot.game === 'gomoku') {
     const x = snapshot.stones
     const gomokuRule = snapshot.game === 'gomoku' ? x.rule ?? 'freestyle' : undefined
@@ -84,6 +84,18 @@ export function resultFromSnapshot(snapshot: Snapshot, date = new Date().toISOSt
     const landlordPlays = snapshot.tablePlays.filter(p => p.seatId === snapshot.landlord).length
     const spring = snapshot.winner === 'landlord' && landlordPlays === snapshot.tablePlays.length ? ' · 春天' : snapshot.winner === 'farmers' && landlordPlays === 1 ? ' · 反春天' : ''
     detail = `叫分 ${snapshot.bid} × 最终倍数 ${snapshot.multiplier} = ${snapshot.bid * snapshot.multiplier}；地主按 2 份、农民各 1 份结算${spring ? `${spring}（已计入最终倍数）` : ''}`
+  } else if (snapshot.game === 'paodekuai') {
+    const result = snapshot.result
+    if (!result) return null
+    const winnerName = players.find(player => player.seat === result.winner)?.name ?? `${result.winner + 1} 号座`
+    title = `${winnerName}获胜`
+    detail = `${result.winner + 1} 号座先出完 · 共 ${snapshot.tablePlays.length} 手`
+    for (const player of players) {
+      const score = result.scores.find(entry => entry.seat === player.seat)
+      if (!score) continue
+      player.delta = score.roundScore
+      player.total = score.totalScore
+    }
   } else {
     const result = snapshot.guandan.result
     if (!result) return null
@@ -107,7 +119,7 @@ export function readResults(storage: Pick<Storage, 'getItem'>): ResultRecord[] {
     const value: unknown = JSON.parse(storage.getItem(RESULT_HISTORY_KEY) ?? '[]')
     if (!Array.isArray(value)) return []
     return value.filter((r): r is ResultRecord => !!r && typeof r.key === 'string' && typeof r.code === 'string'
-      && isGameKind(r.game) && typeof r.date === 'string' && typeof r.title === 'string' && typeof r.detail === 'string'
+      && (isGameKind(r.game) || r.game === 'paodekuai') && typeof r.date === 'string' && typeof r.title === 'string' && typeof r.detail === 'string'
       && Array.isArray(r.players) && r.players.every((p: ResultRecord['players'][number]) => p && typeof p.name === 'string' && Number.isInteger(p.seat))
       && Array.isArray(r.plays) && r.plays.every((p: ResultRecord['plays'][number]) => p && typeof p.name === 'string' && typeof p.cards === 'string' && Number.isInteger(p.seat))).slice(0, HISTORY_LIMIT)
   } catch { return [] }

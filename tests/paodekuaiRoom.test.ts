@@ -6,6 +6,8 @@ import { dealDuration } from '../shared/dealAnimation';
 import { GAME_DEFINITIONS } from '../shared/gameCatalog';
 import { phoneSeats } from '../shared/tableSeats';
 import type { PaodekuaiSnapshot, RoomMode, ServerMessage } from '../shared/protocol';
+import { appendResult, readResults, RESULT_HISTORY_KEY, resultFromSnapshot } from '../src/resultHistory';
+import { bottomCardText } from '../src/screens/cardText';
 import { action, fixedDeck, KING_BOMB, NO_MUST_BEAT, OPENING_PAIRS, PASS, SEATS } from './paodekuaiFixtures';
 
 type TestPeer = Peer & { inbox: ServerMessage[] };
@@ -316,6 +318,54 @@ test('A legal no-answer hint is privately delivered as an empty list', t => {
   assert.equal(a.inbox.length, countA);
   assert.equal(c.inbox.length, countC);
   assert.equal(f.room.version, version);
+});
+
+test('Paodekuai history round-trips the public winner, per-seat scores and played cards', t => {
+  const f = roomFixture(t, 'phone', [[...OPENING_PAIRS, ...KING_BOMB]]);
+  const [a, b, c] = SEATS.map(f.join);
+  const spectator = f.spectate();
+  f.ok(a, 'paodekuaiSetup', NO_MUST_BEAT);
+  const date = '2026-12-05T00:00:00.000Z';
+  function finishRound() {
+    f.start(a, b, c);
+    assert.equal(resultFromSnapshot(state(f.room, b), date), null);
+    f.play(a, ...OPENING_PAIRS);
+    f.pass(b, c);
+    f.play(a, ...KING_BOMB);
+    const result = resultFromSnapshot(state(f.room, b), date);
+    assert.ok(result);
+    return result;
+  }
+  const first = finishRound();
+  f.ok(a, 'again');
+  const second = finishRound();
+  assert.notEqual(second.key, first.key);
+  assert.equal(second.game, 'paodekuai');
+  assert.equal(second.title, '房主获胜');
+  assert.equal(second.detail, '1 号座先出完 · 共 2 手');
+  assert.deepEqual(second.players, [
+    { name: '房主', seat: 0, delta: 74, total: 148 },
+    { name: '玩家2', seat: 1, delta: -37, total: -74 },
+    { name: '玩家3', seat: 2, delta: -37, total: -74 },
+  ]);
+  const viewer = state(f.room, b);
+  assert.equal(second.players.find(player => player.seat === viewer.selfSeat)?.total, -74);
+  assert.equal(second.plays.length, 2);
+  assert.equal(second.plays[1].cards, 'K♠ K♥ K♣ K♦');
+  assert.deepEqual(resultFromSnapshot(state(f.room, spectator), date), second);
+
+  const records = appendResult(appendResult([], first), second);
+  const stored = JSON.stringify(records);
+  assert.deepEqual(readResults({ getItem: key => key === RESULT_HISTORY_KEY ? stored : null }), [second, first]);
+  for (const player of [a, b, c, spectator]) {
+    assert.ok(player.token);
+    assert.ok(!stored.includes(player.token));
+    for (const card of state(f.room, player).hand) {
+      assert.ok(!stored.includes(JSON.stringify(card.id)));
+      assert.ok(!second.plays.some(row => row.cards.split(' ').includes(bottomCardText(card).text)));
+    }
+  }
+  assert.ok(!stored.includes('"hand"'));
 });
 
 const DEAL_MS = dealDuration(3, 16);
