@@ -26,7 +26,7 @@ export const HISTORY_LIMIT = 100
 
 /** Deliberately project only public information; never persist a snapshot or credential. */
 export function resultFromSnapshot(snapshot: Snapshot, date = new Date().toISOString()): ResultRecord | null {
-  if (snapshot.phase !== 'finished') return null
+  if (snapshot.phase !== 'finished' || snapshot.game === 'paodekuai') return null
   if (snapshot.game === 'go' || snapshot.game === 'gomoku') {
     const x = snapshot.stones
     const gomokuRule = snapshot.game === 'gomoku' ? x.rule ?? 'freestyle' : undefined

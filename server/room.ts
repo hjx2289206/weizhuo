@@ -57,8 +57,9 @@ import { boardAnalysisPolicy, type BoardAnalysisPolicy } from './bots/boardAnaly
 import { boardAiPolicy, type BoardAiPolicy } from './bots/boardAi';
 import { BOARD_AI_ADAPTERS, boardAiContext } from './bots/boardAiAdapters';
 import { GuandanGame } from './games/guandan';
+import { PaodekuaiGame } from './games/paodekuai';
 import { createPlayStamper } from './games/playLog';
-import type { GameCommandType, GameContext, RoomGame, TimeoutAction } from './games/types';
+import type { GameCommandType, GameContext, GameResult, RoomGame, TimeoutAction } from './games/types';
 
 const MAX_REMEMBERED_ACTIONS = 256;
 const MAX_REMEMBERED_REQUESTS = 64;
@@ -93,6 +94,7 @@ const BOUND_ELSEWHERE = '你已经在一个房间里，请先返回大厅';
 const ENGINE_FACTORIES: Record<GameKind, (context: GameContext) => RoomGame> = {
   doudizhu: (context) => new DoudizhuGame(context),
   guandan: (context) => new GuandanGame(context),
+  paodekuai: (context) => new PaodekuaiGame(context),
   xiangqi: () => new XiangqiGame(),
   go: () => new StoneGame('go'),
   gomoku: () => new StoneGame('gomoku'),
@@ -736,6 +738,20 @@ export class Room {
         return this.configureSeats(peer, payload, id);
       case 'seatCount':
         return this.configureSeatCount(peer, payload.count, id);
+      case 'paodekuaiSetup': {
+        if (!this.isHost(peer)) return this.fail(peer, id, '只有房主可以设置跑得快规则');
+        if (!(this.engine instanceof PaodekuaiGame)) return this.fail(peer, id, '当前不是跑得快房间');
+        const { mustBeat, threeAceBomb } = payload;
+        if (typeof mustBeat !== 'boolean' || typeof threeAceBomb !== 'boolean') {
+          return this.fail(peer, id, '跑得快规则设置无效');
+        }
+        const result = this.engine.setOptions({ mustBeat, threeAceBomb });
+        if (!result.ok) return this.fail(peer, id, result.message);
+        if (result.changed) {
+          for (const player of this.players) if (player && !this.isManaged(player)) player.ready = false;
+        }
+        return true;
+      }
       case 'ready':
         return this.setReady(peer, payload, id);
       case 'rename':
@@ -1368,7 +1384,8 @@ export class Room {
     }
     // Doudizhu carries no second model: the tier switches how the pick is drawn from the
     // official ranked action values (strong = argmax, easy = value-weighted sampling).
-    const strength: 'strong' | 'easy' = payload.strength === 'easy' ? 'easy' : 'strong';
+    const modelBacked = this.engine.kind === 'doudizhu' || this.engine.kind === 'guandan';
+    const strength = modelBacked ? (payload.strength === 'easy' ? 'easy' : 'strong') : undefined;
     this.players[seatId] = this.newBot(seatId, agentKey, strength);
     return true;
   }
@@ -1414,7 +1431,7 @@ export class Room {
   }
 
   /** A robot seat: no socket, always ready, managed from the start. */
-  private newBot(seatId: number, agentKey: GuandanAgentKey | undefined, strength: 'strong' | 'easy'): Player {
+  private newBot(seatId: number, agentKey: GuandanAgentKey | undefined, strength?: 'strong' | 'easy'): Player {
     return {
       seatId,
       name: `机器人${seatId + 1}`,
@@ -1425,7 +1442,7 @@ export class Room {
       isBot: true,
       autoPlay: true,
       ...(agentKey ? { botAgent: agentKey } : {}),
-      botStrength: strength,
+      ...(strength ? { botStrength: strength } : {}),
     };
   }
 
@@ -2108,7 +2125,7 @@ export class Room {
       return;
     }
     if (view.game !== 'doudizhu') {
-      this.runEngineBot(decision.seatId);
+      this.runEngineBot(decision);
       return;
     }
     if (view.phase !== decision.phase) {
@@ -2263,19 +2280,26 @@ export class Room {
   }
 
 
-  private runEngineBot(seatId: number): void {
-    let action: TimeoutAction | null | undefined;
-    try {
-      action = this.engine.botAction?.(seatId);
-    } catch (error) {
-      this.failAutomation(`电脑操作无效：${error instanceof Error ? error.message : '无法选择操作'}`);
-      return;
+  private runEngineBot(decision: PendingDecision): void {
+    const { seatId } = decision;
+    const attempt = (choose: () => TimeoutAction | null): string | null => {
+      let action: TimeoutAction | null;
+      try {
+        action = choose();
+      } catch (error) {
+        return error instanceof Error ? error.message : '无法选择操作';
+      }
+      if (!this.decisionIsCurrent(decision)) return null;
+      if (!action) return '当前座位没有可执行操作';
+      const result = this.submitAutomation(seatId, action.type, action.payload);
+      return result.ok ? null : result.message;
+    };
+
+    if (attempt(() => this.engine.botAction?.(seatId) ?? null) === null || !this.decisionIsCurrent(decision)) return;
+    const fallbackFailure = attempt(() => this.engine.timeoutAction(seatId));
+    if (fallbackFailure !== null && this.decisionIsCurrent(decision)) {
+      this.failAutomation(`电脑操作无效：${fallbackFailure}`);
     }
-    if (!action) {
-      this.failAutomation('电脑操作无效：当前座位没有可执行操作');
-      return;
-    }
-    this.applyAutomation(seatId, action.type, action.payload);
   }
 
   /** Private authority path: an automatic action from a managed seat, never a fabricated peer. */
@@ -2285,13 +2309,17 @@ export class Room {
       this.cancelAutomation();
       return;
     }
-    const result = this.engine.command(seatId, type, payload);
+    const result = this.submitAutomation(seatId, type, payload);
     if (!result.ok) {
       const kind = this.engine.kind;
       const label = kind === 'doudizhu' || kind === 'guandan' ? player.name : '电脑操作无效';
       this.failAutomation(`${label}：${result.message}`);
-      return;
     }
+  }
+
+  private submitAutomation(seatId: number, type: GameCommandType, payload: Record<string, unknown>): GameResult {
+    const result = this.engine.command(seatId, type, payload);
+    if (!result.ok) return result;
     this.recordCommand(seatId, type, payload);
     this.nextAutomationAt = Date.now() + (this.engine.kind === 'guandan' ? GUANDAN_AUTOMATION_INTERVAL_MS : AUTOMATION_INTERVAL_MS);
     this.cancelAutomation();
@@ -2299,6 +2327,7 @@ export class Room {
     this.refreshAutomation();
     this.refreshTurnTimer();
     this.broadcast();
+    return result;
   }
 
   /** Honest public failure: stop automatic progress here and tell the room why. */

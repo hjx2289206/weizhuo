@@ -6,6 +6,7 @@ import type { XiangqiView } from './xiangqi';
 import type { ChessView } from './chess';
 import type { StoneView } from './stones';
 import type { ReversiView } from './reversi';
+import type { PaodekuaiOptions, PaodekuaiScores, PaodekuaiSeat, PaodekuaiSeatScore } from './paodekuai';
 export type Suit = 'spade' | 'heart' | 'club' | 'diamond' | 'joker';
 
 /** rank: 3..15 (15 === 2), 16 small joker, 17 big joker. Kept identical for both games. */
@@ -38,7 +39,7 @@ export interface Seat extends Position {
 }
 
 /** Which game a room runs. */
-export type GameKind = 'doudizhu' | 'guandan' | 'junqi' | 'xiangqi' | 'chess' | 'go' | 'gomoku' | 'reversi';
+export type GameKind = 'doudizhu' | 'guandan' | 'junqi' | 'xiangqi' | 'chess' | 'go' | 'gomoku' | 'reversi' | 'paodekuai';
 
 /** Doudizhu phases, unchanged apart from living in its own union. */
 export type DoudizhuPhase = 'lobby' | 'bidding' | 'playing' | 'finished';
@@ -293,6 +294,18 @@ export interface GuandanGameFields extends GameBaseFields {
   privateAction: GuandanPrivateAction | null;
 }
 
+export interface PaodekuaiGameFields extends GameBaseFields {
+  game: 'paodekuai';
+  phase: 'lobby' | 'playing' | 'finished';
+  /** The first accepted play of the first round must include the spade 3. */
+  firstPlay: boolean;
+  options: Readonly<PaodekuaiOptions>;
+  totalScores: PaodekuaiScores;
+  result: { winner: PaodekuaiSeat; scores: readonly PaodekuaiSeatScore[] } | null;
+  /** Present only for the authenticated seat whose turn it is. */
+  mayPass?: boolean;
+}
+
 /** Discriminated gameplay union; the shared shape both engines implement `view()` with. */
 export interface JunqiGameFields extends GameBaseFields {
   game: 'junqi';
@@ -316,17 +329,18 @@ export interface ReversiGameFields extends GameBaseFields {
   phase: 'lobby' | 'playing' | 'finished';
   reversi: ReversiView;
 }
-export type GameView = DoudizhuGameFields | GuandanGameFields | JunqiGameFields | XiangqiGameFields | ChessGameFields | StoneGameFields | ReversiGameFields;
+export type GameView = DoudizhuGameFields | GuandanGameFields | PaodekuaiGameFields | JunqiGameFields | XiangqiGameFields | ChessGameFields | StoneGameFields | ReversiGameFields;
 
 export type DoudizhuSnapshot = RoomSnapshotFields & DoudizhuGameFields;
 export type GuandanSnapshot = RoomSnapshotFields & GuandanGameFields;
+export type PaodekuaiSnapshot = RoomSnapshotFields & PaodekuaiGameFields;
 
 export type JunqiSnapshot = RoomSnapshotFields & JunqiGameFields;
 export type XiangqiSnapshot = RoomSnapshotFields & XiangqiGameFields;
 export type ChessSnapshot = RoomSnapshotFields & ChessGameFields;
 export type StoneSnapshot = RoomSnapshotFields & StoneGameFields;
 export type ReversiSnapshot = RoomSnapshotFields & ReversiGameFields;
-export type Snapshot = DoudizhuSnapshot | GuandanSnapshot | JunqiSnapshot | XiangqiSnapshot | ChessSnapshot | StoneSnapshot | ReversiSnapshot;
+export type Snapshot = DoudizhuSnapshot | GuandanSnapshot | PaodekuaiSnapshot | JunqiSnapshot | XiangqiSnapshot | ChessSnapshot | StoneSnapshot | ReversiSnapshot;
 
 export type ClientMessageType =
   | 'reversiMove' | 'reversiResign' | 'reversiUndo'
@@ -351,6 +365,7 @@ export type ClientMessageType =
   | 'rename'
   | 'seats'
   | 'seatCount'
+  | 'paodekuaiSetup'
   | 'ready'
   | 'start'
   | 'bid'
@@ -394,6 +409,7 @@ export type ClientPayload =
   | { name: string } // rename
   | { positions: Position[] } // seats
   | { count: number } // seatCount
+  | PaodekuaiOptions // paodekuaiSetup
   | { ready: boolean }
   | { value: 0 | 1 | 2 | 3 } // bid
   | { cards: string[]; claim?: string } // play: claim is a Guandan declaration key

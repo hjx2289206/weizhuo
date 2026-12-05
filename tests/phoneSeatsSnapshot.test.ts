@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Room, type Peer } from '../server/room';
 import { GAME_KINDS } from '../shared/gameCatalog';
-import type { GameKind, Position } from '../shared/protocol';
+import type { Position } from '../shared/protocol';
 
 const twoSeats: Position[] = [
   { x: 0.5, y: 0.88, angle: 0 },
   { x: 0.5, y: 0.12, angle: 180 },
 ];
-const phoneSeatSnapshot: Record<GameKind, Position[]> = {
+const phoneSeatSnapshot: Record<(typeof GAME_KINDS)[number], Position[]> = {
   doudizhu: [
     { x: 0.5, y: 0.88, angle: 0 },
     { x: 0.1, y: 0.5, angle: 90 },
