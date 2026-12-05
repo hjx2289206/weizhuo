@@ -241,6 +241,65 @@ test('Snapshots and private hints respect player, public table, spectator, waite
   assert.deepEqual(lobby.totalScores, after.totalScores);
 });
 
+test('Replaying a terminal bomb before and after disconnect scores it exactly once', t => {
+  const f = roomFixture(t, 'tablet', [[...OPENING_PAIRS, ...KING_BOMB]]);
+  f.ok(f.host, 'seats', { positions: phoneSeats(3) });
+  f.ok(f.host, 'paodekuaiSetup', NO_MUST_BEAT);
+  const [winner, b, c] = SEATS.map(f.join);
+  f.start(winner, b, c);
+  f.play(winner, ...OPENING_PAIRS);
+  f.pass(b, c);
+
+  const token = winner.token;
+  assert.ok(token);
+  assert.deepEqual(state(f.room, winner).hand.map(card => card.id), KING_BOMB);
+  const before = state(f.room, f.host);
+  assert.equal(before.result, null);
+  assert.deepEqual(before.totalScores, [0, 0, 0]);
+  const payload = { cards: KING_BOMB };
+  const actionId = 'replayed-terminal-bomb';
+
+  function assertSettled() {
+    const after = state(f.room, f.host);
+    assert.equal(after.phase, 'finished');
+    assert.equal(after.tablePlays.length, before.tablePlays.length + 1);
+    const bombs = after.tablePlays.filter(record => record.kind === 'bomb');
+    assert.equal(bombs.length, 1);
+    assert.equal(bombs[0].seatId, winner.seatId);
+    assert.deepEqual(bombs[0].cards.map(card => card.id), KING_BOMB);
+    assert.deepEqual(after.result?.scores.map(score => score.bombScore), [10, -5, -5]);
+    assert.deepEqual(after.result?.scores.map(score => score.totalScore), [74, -37, -37]);
+    assert.deepEqual(after.totalScores, [74, -37, -37]);
+  }
+
+  f.ok(winner, 'play', payload, actionId);
+  const settledVersion = f.room.version;
+  assert.equal(settledVersion, before.version + 1);
+  assertSettled();
+
+  f.ok(winner, 'play', payload, actionId);
+  assert.equal(f.room.version, settledVersion);
+  assertSettled();
+
+  f.room.detach(winner);
+  assert.equal(state(f.room, f.host).seats[0].connected, false);
+  const resumed = peer('resumed-winner');
+  f.room.bindResume(resumed, token, 'resume-winner');
+  assert.equal(resumed.seatId, winner.seatId);
+  assert.equal(resumed.token, token);
+  assert.equal(state(f.room, f.host).seats[0].connected, true);
+  const resumedVersion = f.room.version;
+  f.ok(resumed, 'play', payload, actionId);
+  assert.equal(f.room.version, resumedVersion);
+  assertSettled();
+
+  f.ok(f.host, 'again');
+  const lobby = state(f.room, f.host);
+  assert.equal(lobby.phase, 'lobby');
+  assert.equal(lobby.result, null);
+  assert.deepEqual(lobby.totalScores, [74, -37, -37]);
+});
+
 test('A legal no-answer hint is privately delivered as an empty list', t => {
   const f = roomFixture(t, 'phone', [['s3', ...KING_BOMB]]);
   const [a, b, c] = SEATS.map(f.join);
