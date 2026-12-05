@@ -48,6 +48,8 @@ const bottom = computed(() => props.state?.game === 'doudizhu' ? props.state.bot
       <span v-if="lane.seat?.name && !lane.seat.connected && !lane.seat.isBot && !lane.seat.autoPlay" class="seat-offline">离线</span>
       <span v-if="lane.seat?.autoPlay && !lane.seat.isBot" class="automation-status">托管中</span>
       <span v-if="state?.game === 'guandan' && lane.seat && state.guandan.finishOrder.includes(lane.seat.id)" class="guandan-finish-tag">{{ ['头游', '二游', '三游', '末游'][state.guandan.finishOrder.indexOf(lane.seat.id)] }}</span>
+      <!-- Extra content beside a seat, e.g. the open hand of a replay. Live tables leave it empty. -->
+      <slot name="seat" :seat="lane.seat" :position="lane.position" />
     </div>
     <PhonePlayZone v-for="lane in lanes" :key="`play-${lane.position}`" :position="lane.position" :cards="lane.seat?.passed ? [] : lane.seat ? play(lane.seat.id)?.cards ?? [] : []" :passed="lane.seat?.passed" :seat-id="lane.seat?.id" :layout="layout(lane.position, lane.seat?.passed ? 0 : lane.seat ? play(lane.seat.id)?.cards.length ?? 0 : 0)" />
     <PhonePlayZone position="self" :cards="mySeat?.passed ? [] : ownPlay?.cards ?? []" :passed="mySeat?.passed" :seat-id="self" :layout="layout('self', mySeat?.passed ? 0 : ownPlay?.cards.length ?? 0)" :active="state?.turn === self" :hint="selfHint ?? state?.message ?? '等待开始'" />
