@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { GAME_DEFINITIONS, isBoardGame } from '../../shared/gameCatalog'
 import { computed, inject, ref, watch } from 'vue'
+import type { GameKind } from '../../shared/protocol'
 import type { GameController } from '../useGame'
 import { GAME_TOOLS } from '../gameTools'
 import { exportResultImage } from '../resultHistory'
@@ -21,7 +22,12 @@ const room = computed(() => props.game.state.value)
 const watchLink = computed(() => props.game.inviteUrl(null))
 const roomNotice = ref('')
 const historyIndex = ref(0), movePage = ref(0), movesOpen = ref(false)
-const historyRecord = computed(() => tools?.records.value[historyIndex.value] ?? null)
+const historyGame = ref<GameKind | null>(null)
+const historyRecords = computed(() => {
+  const records = tools?.records.value ?? []
+  return historyGame.value ? records.filter(record => record.game === historyGame.value) : records
+})
+const historyRecord = computed(() => historyRecords.value[historyIndex.value] ?? null)
 watch(historyIndex, () => { movePage.value = 0; movesOpen.value = false })
 const notice = ref('')
 watch(() => tools?.resultOpen.value, open => {
@@ -58,8 +64,21 @@ function toggleAwake(): void {
   if (awake.enabled.value && !awake.active.value) void awake.retry()
   else awake.setEnabled(!awake.enabled.value)
 }
+/** The hall's rail opens the records straight away, without the tools menu in between. */
+function openHistory(game: GameKind | null = null): void {
+  if (historyGame.value !== game) {
+    historyIndex.value = 0
+    movePage.value = 0
+    movesOpen.value = false
+  }
+  historyGame.value = game
+  notice.value = ''
+  menuOpen.value = false
+  historyOpen.value = true
+}
+defineExpose({ openHistory })
 async function save(index: number): Promise<void> {
-  const record = tools?.records.value[index]
+  const record = historyRecords.value[index]
   if (!record) return
   try { await exportResultImage(record); notice.value = '图片已生成，请查看浏览器下载' }
   catch (e) { notice.value = e instanceof Error ? e.message : '无法生成图片' }
@@ -78,7 +97,7 @@ async function toggleSpectatorPhrases(): Promise<void> {
 <template>
   <nav class="game-tools" aria-label="显示与游戏工具">
     <GameTutorialButton v-if="game.mode.value !== 'home' && game.gameKind.value" :game="game.gameKind.value" :opposed="(game.gameKind.value === 'xiangqi' || game.gameKind.value === 'chess') && game.state.value?.roomMode === 'tablet' && !game.state.value?.boardAi?.config" :live="!!game.state.value && !['lobby', 'finished'].includes(game.state.value.phase)" />
-    <button type="button" class="tool-button tools-trigger" aria-label="工具" title="工具" :class="{ 'has-active-lock': awake?.active.value }" :aria-expanded="menuOpen" @click="menuOpen = true"><AppIcon name="settings" /><span v-if="label" class="tools-trigger-label">{{ label }}</span><span v-if="awake?.active.value" class="tool-active-dot" aria-label="屏幕常亮中"></span></button>
+    <button type="button" class="tool-button tools-trigger" :aria-label="label ?? '工具'" :title="label ?? '工具'" :class="{ 'has-active-lock': awake?.active.value }" :aria-expanded="menuOpen" @click="menuOpen = true"><AppIcon name="settings" /><span v-if="label" class="tools-trigger-label">{{ label }}</span><span v-if="awake?.active.value" class="tool-active-dot" aria-label="屏幕常亮中"></span></button>
     <DialogShell v-if="menuOpen" title="显示与对局" @close="menuOpen = false">
       <p class="tools-lead">调好屏幕，安心开局。</p>
       <div class="tools-menu-actions">
@@ -86,7 +105,7 @@ async function toggleSpectatorPhrases(): Promise<void> {
         <button type="button" class="tool-tile" :aria-pressed="screen?.active.value ?? false" @click="toggleFullscreen"><span class="tool-tile-icon"><AppIcon :name="screen?.active.value ? 'restore' : 'fullscreen'" /></span><span><strong>{{ screen?.active.value ? '退出全屏' : game.gameKind.value && isBoardGame(game.gameKind.value) ? '竖屏全屏' : '横屏全屏' }}</strong><small>{{ game.gameKind.value && isBoardGame(game.gameKind.value) ? '竖屏展示棋盘与操作' : '完整展示牌桌与手牌' }}</small></span></button>
         <button type="button" class="tool-tile" @click="menuOpen = false; rulesOpen = true"><span class="tool-tile-icon"><AppIcon name="book" /></span><span><strong>游戏规则</strong><small>查看当前阶段怎么玩</small></span><AppIcon name="right" /></button>
         <button v-if="room" type="button" class="tool-tile" @click="menuOpen = false; roomNotice = ''; roomOpen = true"><span class="tool-tile-icon"><AppIcon name="users" /></span><span><strong>房间信息</strong><small>旁观 {{ room.spectatorCount }} 人</small></span><AppIcon name="right" /></button>
-        <button type="button" class="tool-tile" @click="menuOpen = false; historyOpen = true"><span class="tool-tile-icon"><AppIcon name="history" /></span><span><strong>聚会战绩</strong><small>留住每一局的精彩</small></span><AppIcon name="right" /></button>
+        <button type="button" class="tool-tile" @click="openHistory()"><span class="tool-tile-icon"><AppIcon name="history" /></span><span><strong>聚会战绩</strong><small>留住每一局的精彩</small></span><AppIcon name="right" /></button>
         <button v-if="game.state.value?.phase === 'finished'" type="button" class="tool-tile tool-tile-result" @click="menuOpen = false; tools && (tools.resultOpen.value = true)"><span class="tool-tile-icon"><AppIcon name="trophy" /></span><span><strong>本局结算</strong><small>得分、名次与出牌回顾</small></span><AppIcon name="right" /></button>
       </div>
       <p class="tools-support-note" role="status">{{ screenNotice || awake?.note.value }}</p>
@@ -102,10 +121,10 @@ async function toggleSpectatorPhrases(): Promise<void> {
       </div>
       <p v-if="roomNotice" role="status">{{ roomNotice }}</p>
     </DialogShell>
-    <DialogShell v-if="historyOpen" class="history-dialog" title="聚会战绩" @close="historyOpen = false">
+    <DialogShell v-if="historyOpen" class="history-dialog" :title="historyGame ? `${GAME_DEFINITIONS[historyGame].name}战绩` : '聚会战绩'" @close="historyOpen = false">
       <p>保存本浏览器看到的最近 100 副结算；重启服务后仍可查看，清理浏览器数据后会消失。</p>
       <p v-if="tools?.storageNote.value" role="status">{{ tools.storageNote.value }}</p>
-      <p v-if="!tools?.records.value.length">还没有战绩，完成一局后自动记录。</p>
+      <p v-if="!historyRecords.length">还没有战绩，完成一局后自动记录。</p>
       <template v-if="historyRecord">
         <article class="history-record">
           <small>{{ GAME_DEFINITIONS[historyRecord.game].name }} · {{ historyRecord.code }} · {{ new Date(historyRecord.date).toLocaleString('zh-CN') }}</small>
@@ -114,7 +133,7 @@ async function toggleSpectatorPhrases(): Promise<void> {
           <div class="review-actions"><button class="review-button" :disabled="!historyRecord.plays.length" @click="movesOpen = !movesOpen">{{ isBoardGame(historyRecord.game) ? '行棋记录' : '出牌记录' }}（{{ historyRecord.plays.length }} 手）</button><button class="review-button" @click="save(historyIndex)"><AppIcon name="download" />保存战绩</button></div>
           <div v-if="movesOpen" class="history-moves"><p v-for="(play,i) in historyRecord.plays.slice(movePage*2, movePage*2+2)" :key="i">{{ play.name }}：{{ play.cards }}</p><nav class="replay-controls"><button class="review-button" :disabled="movePage === 0" @click="movePage--">前两手</button><span>{{ movePage*2+1 }} / {{ historyRecord.plays.length }}</span><button class="review-button" :disabled="(movePage+1)*2 >= historyRecord.plays.length" @click="movePage++">后两手</button></nav></div>
         </article>
-        <nav class="replay-controls"><button class="review-button" :disabled="historyIndex === 0" @click="historyIndex--">较新一局</button><span>{{ historyIndex + 1 }} / {{ tools?.records.value.length }}</span><button class="review-button" :disabled="historyIndex+1 >= (tools?.records.value.length ?? 0)" @click="historyIndex++">较早一局</button></nav>
+        <nav class="replay-controls"><button class="review-button" :disabled="historyIndex === 0" @click="historyIndex--">较新一局</button><span>{{ historyIndex + 1 }} / {{ historyRecords.length }}</span><button class="review-button" :disabled="historyIndex+1 >= historyRecords.length" @click="historyIndex++">较早一局</button></nav>
       </template>
       <p v-if="notice" role="status">{{ notice }}</p>
     </DialogShell>
