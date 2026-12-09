@@ -2,7 +2,7 @@
 import QRCode from 'qrcode'
 import { computed, ref, watch } from 'vue'
 import type { Seat } from '../../shared/protocol'
-import type { GameController } from '../useGame'
+import { isLoopbackHost, type GameController } from '../useGame'
 import type { GameViewCommon } from '../screens/useGameView'
 import AppIcon from './AppIcon.vue'
 import NicknameEditor from './NicknameEditor.vue'
@@ -58,13 +58,18 @@ function seatState(seat: Seat | undefined): string {
 
 const emptySeats = computed(() => lanes.value.filter(lane => !lane.seat?.name).map(lane => lane.id).sort((a, b) => a - b))
 const qrSeat = computed(() => emptySeats.value[0] ?? null)
+const qrUrl = computed(() => {
+  if (qrSeat.value === null || !roomCode.value) return ''
+  const url = props.game.inviteUrl(qrSeat.value)
+  return isLoopbackHost(new URL(url).hostname) ? '' : url
+})
 const qr = ref('')
-watch([qrSeat, roomCode], ([seat]) => {
-  if (seat === null || !roomCode.value) { qr.value = ''; return }
-  const url = props.game.inviteUrl(seat)
+watch(qrUrl, url => {
+  qr.value = ''
+  if (!url) return
   QRCode.toDataURL(url, { margin: 1, width: 240, color: { dark: '#193c34', light: '#fffdf5' } })
-    .then(data => { if (qrSeat.value === seat) qr.value = data })
-    .catch(() => { qr.value = '' })
+    .then(data => { if (qrUrl.value === url) qr.value = data })
+    .catch(() => {})
 }, { immediate: true })
 
 /* invites: copy a seat link, or hand over a selectable URL when the LAN page has no clipboard */
@@ -102,7 +107,7 @@ const readyLabel = computed(() => autoPlay.value ? '托管已准备' : mySeat.va
         <div class="ready-code">
           <small>房间号</small>
           <strong>{{ roomCode }}</strong>
-          <small>{{ qrSeat !== null ? `扫码入座 ${qrSeat + 1} 号座` : '座位已满' }}</small>
+          <small>{{ qrSeat === null ? '座位已满' : qr ? `扫码入座 ${qrSeat + 1} 号座` : '暂无可扫码的局域网地址' }}</small>
         </div>
       </div>
 

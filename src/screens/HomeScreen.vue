@@ -109,7 +109,7 @@ const savedRole = computed(() => {
 function resume(): void { run(() => props.game.resumeLastRoom()) }
 
 /* joining a friend's room: the code box opens the full join form */
-const joinExpanded = ref(!!roomCode.value)
+const joinExpanded = ref(false)
 const joinCode = ref('')
 function openJoin(): void {
   const code = joinCode.value.trim().toUpperCase()
@@ -121,11 +121,7 @@ const joinGame = computed<GameKind | null>(() => roomInfo.value?.game ?? null)
 function join(payload: { code: string; seat: number; name: string }): void { run(() => props.game.joinRoom(payload.code, payload.seat, payload.name)) }
 function request(payload: { code: string; seat: number; name: string }): void { run(() => props.game.requestSeat(payload.code, payload.seat, payload.name)) }
 function inspect(code: string): void { run(() => props.game.inspectRoom(code)) }
-function closeJoin(): void {
-  joinExpanded.value = false
-  // An abandoned board invitation returns to the landscape hall.
-  if (!props.game.state.value && roomInfo.value && isBoardGame(roomInfo.value.game)) run(props.game.leaveRoom)
-}
+function closeJoin(): void { joinExpanded.value = false }
 
 /** The requester holds no session while waiting: this tab must not look like it is seated. */
 const waiting = computed(() => seatRequest.value?.status === 'pending')
@@ -205,7 +201,7 @@ const requestStatus = computed(() => {
     <TutorialPicker v-if="tutorialsOpen" @close="tutorialsOpen = false" />
 
     <DialogShell v-if="joinExpanded && !waiting" :title="joinGame ? `加入${GAME_DEFINITIONS[joinGame].name} · ${roomInfo?.code ?? roomCode}` : '加入朋友的房间'" class="home-join-dialog" @close="closeJoin">
-      <JoinForm :compact="true" :saved-session="savedSession" :initial-code="roomInfo?.code ?? (roomCode || joinCode.trim().toUpperCase())" :initial-seat="seatId ?? 0" :initial-name="nickname || savedSession?.name || ''" :roster="roomInfo?.seats ?? null" :spectator-count="roomInfo?.spectatorCount" :game="joinGame" :busy="busy" @inspect="inspect" @spectate="code => run(() => game.spectateRoom(code))" @join="join" @request="request" @resume="resume" />
+      <JoinForm :compact="true" :saved-session="savedSession" :initial-code="roomInfo?.code ?? (roomCode || joinCode.trim().toUpperCase())" :initial-seat="seatId" :initial-name="nickname || savedSession?.name || ''" :roster="roomInfo?.seats ?? null" :spectator-count="roomInfo?.spectatorCount" :game="joinGame" :busy="busy" @inspect="inspect" @spectate="code => run(() => game.spectateRoom(code))" @join="join" @request="request" @resume="resume" />
       <p v-if="error" class="muted">{{ error }}</p>
     </DialogShell>
     <DialogShell v-if="seatRequest && waiting && joinExpanded" title="替换申请" class="home-join-dialog" @close="joinExpanded = false">

@@ -105,7 +105,7 @@ function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
 
-function isLoopbackHost(host: string): boolean {
+export function isLoopbackHost(host: string): boolean {
   const value = host.toLowerCase();
   return value === 'localhost' || value === '127.0.0.1' || value === '::1' || value === '[::1]' || value.endsWith('.localhost');
 }
@@ -144,6 +144,7 @@ export function useGame() {
     if (becameMyTurn) vibrate(HAPTIC_TURN);
   });
   const connected = ref(false);
+  const restoringSession = ref(false);
   const busy = ref(false);
   const error = ref('');
   const mode = ref<Mode>('home');
@@ -214,7 +215,7 @@ export function useGame() {
       return;
     }
     const intent = readIntent(new URLSearchParams(location.search));
-    mode.value = intent.code && intent.seat !== null ? 'hand' : 'home';
+    mode.value = intent.code && intent.view === null ? 'hand' : 'home';
   }
 
   function syncUrl(): void {
@@ -252,10 +253,12 @@ export function useGame() {
 
   /* ---- identity ---- */
 
-  function beginSwitch(): void {
+  function beginSwitch(keepPreviewFor?: string): void {
+    restoringSession.value = false;
     waitingSeat = null;
     seatRequest.value = null;
-    roomInfo.value = null;
+    lastInspectCode = '';
+    if (roomInfo.value?.code !== keepPreviewFor) roomInfo.value = null;
     pendingName = '';
     error.value = '';
     state.value = null;
@@ -290,6 +293,7 @@ export function useGame() {
     forgetCredential(stores, credential);
     if (session === credential) {
       session = null;
+      restoringSession.value = false;
       state.value = null;
       gameKind.value = null;
       selected.value = [];
@@ -593,6 +597,7 @@ export function useGame() {
     const background = resumePass;
     resumedSocket = socket;
     session = credential;
+    restoringSession.value = true;
     roomCode.value = credential.code;
     seatId.value = credential.seatId;
     syncMode();
@@ -605,6 +610,7 @@ export function useGame() {
   function applySnapshot(snapshot: Snapshot): void {
     stateReceivedAt.value = performance.now();
     state.value = snapshot;
+    restoringSession.value = false;
     gameKind.value = snapshot.game;
     const credential = session;
     if (!credential) return;
@@ -662,6 +668,7 @@ export function useGame() {
         waitingSeat = null;
         pendingName = '';
         seatRequest.value = null;
+        lastInspectCode = '';
         roomInfo.value = null;
         applySession({
           code,
@@ -796,7 +803,7 @@ export function useGame() {
             return false;
           }
         });
-        inviteBase.value = trimTrailingSlash(lan ?? urls[0] ?? fallback);
+        inviteBase.value = trimTrailingSlash(lan ?? fallback);
       } else {
         inviteBase.value = fallback;
       }
@@ -845,7 +852,7 @@ export function useGame() {
     if (!nickname) throw new Error('请输入昵称');
     const watchingHere = session?.role === 'spectator' && session.code === room;
     if (session && !watchingHere) throw new Error('请先返回大厅再切换房间');
-    if (!watchingHere) beginSwitch();
+    if (!watchingHere) beginSwitch(room);
     // Owned seat: resume that exact identity instead of asking the server to give the seat away.
     const token = watchingHere ? null : readRoomToken(stores.durable, room, 'player', seat);
     if (token) {
@@ -874,7 +881,7 @@ export function useGame() {
     const room = normalizeCode(code);
     if (!room) throw new Error('请输入房间号');
     if (session) throw new Error('请先返回大厅再切换房间');
-    beginSwitch();
+    beginSwitch(room);
     const remembered = resolveCredential({ code: room, seat: null, view: 'spectator' }, stores);
     if (remembered) {
       try { await bindResume(remembered); return; }
@@ -894,7 +901,7 @@ export function useGame() {
     if (!room) throw new Error('请输入房间号');
     error.value = '';
     lastInspectCode = room;
-    roomInfo.value = null;
+    if (roomInfo.value?.code !== room) roomInfo.value = null;
     await request('inspect', { code: room });
   }
 
@@ -907,7 +914,7 @@ export function useGame() {
     if (!nickname) throw new Error('请输入昵称');
     if (session && !(session.role === 'spectator' && session.code === room)) throw new Error('请先返回大厅再申请座位');
     error.value = '';
-    roomInfo.value = null;
+    if (roomInfo.value?.code !== room) roomInfo.value = null;
     seatRequest.value = null;
     waitingSeat = { code: room, seatId: seat };
     pendingName = nickname;
@@ -966,8 +973,10 @@ export function useGame() {
       reconnectTimer = null;
     }
     session = null;
+    restoringSession.value = false;
     waitingSeat = null;
     seatRequest.value = null;
+    lastInspectCode = '';
     roomInfo.value = null;
     pendingName = '';
     state.value = null;
@@ -1409,6 +1418,7 @@ export function useGame() {
     // Resolution is read-only: a merely remembered credential must never overwrite the durable
     // slot a newer window was approved into. Writes happen when the server confirms a session.
     session = initial;
+    restoringSession.value = true;
     roomCode.value = initial.code;
     seatId.value = initial.seatId;
   } else if (intent.view === 'table') {
@@ -1434,6 +1444,7 @@ export function useGame() {
     state,
     stateReceivedAt,
     connected,
+    restoringSession,
     reconnectNow,
     busy,
     error,

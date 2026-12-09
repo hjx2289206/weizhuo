@@ -327,6 +327,37 @@ const tabCredential = (code: string, seat: number, token: string) =>
 const seatTokenKey = (code: string, seat: number) => `ddz:token:player:${code}:${seat}`;
 const roomRecordKey = (code: string) => `ddz:room:${code}`;
 
+test('a room-only invitation can inspect seats and retains the preview when a join loses the seat race', async () => {
+  const browser = installBrowser('http://192.168.1.9:5180/?room=AB12');
+  const controller = useGame();
+  const socket = openSocket(browser);
+  assert.equal(controller.mode.value, 'hand');
+  assert.equal(controller.seatId.value, null);
+  assert.equal(controller.restoringSession.value, false);
+
+  const lookup = controller.inspectRoom('AB12');
+  await flush();
+  const inspect = lastSent(socket);
+  assert.equal(inspect.type, 'inspect');
+  const room = {
+    code: 'AB12', game: 'doudizhu', roomMode: 'phone', phase: 'lobby',
+    seats: snapshot().seats, hostSeatId: 0, hostConnected: true, spectatorCount: 0,
+  };
+  socket.deliver({ type: 'room-info', id: inspect.id, room });
+  ack(socket);
+  await lookup;
+  assert.deepEqual(controller.roomInfo.value, room);
+
+  const join = controller.joinRoom('AB12', 1, '访客');
+  await flush();
+  const request = lastSent(socket);
+  assert.equal(request.type, 'join');
+  socket.deliver({ type: 'error', id: request.id, code: 'SEAT_OCCUPIED', message: '座位已被占用' });
+  await assert.rejects(join, /座位已被占用/);
+  assert.deepEqual(controller.roomInfo.value, room);
+  assert.equal(controller.state.value, null);
+});
+
 /* ------------------------------------------------------------------ *
  * F2 — superseded sockets
  * ------------------------------------------------------------------ */

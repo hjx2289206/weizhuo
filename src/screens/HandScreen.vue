@@ -16,7 +16,6 @@ import GuandanExchange from '../components/GuandanExchange.vue'
 import GuandanExchangeNotice from '../components/GuandanExchangeNotice.vue'
 import HandheldHand from '../components/HandheldHand.vue'
 import HandSortControl from '../components/HandSortControl.vue'
-import JoinForm from '../components/JoinForm.vue'
 import NicknameEditor from '../components/NicknameEditor.vue'
 import PhraseBanner from '../components/PhraseBanner.vue'
 import QuickPhraseControl from '../components/QuickPhraseControl.vue'
@@ -25,7 +24,7 @@ import { useHandMorph } from '../useHandMorph'
 import { useHandSort } from '../useHandSort'
 import { useDealAnimation } from '../useDealAnimation'
 import { useHandMotion } from '../useHandMotion'
-import { useGameScreen } from '../siteScreen'
+import PhoneTableOrientation from '../components/PhoneTableOrientation.vue'
 import { useGuandanActions } from '../useGuandanActions'
 import { useDoudizhuView } from './useDoudizhuView'
 import { useGuandanView } from './useGuandanView'
@@ -33,8 +32,7 @@ import { useGuandanView } from './useGuandanView'
 const props = defineProps<{ game: GameController }>()
 const tools = inject(GAME_TOOLS)
 function showResult(): void { if (tools) tools.resultOpen.value = true }
-const { state, connected, busy, error, selected, roomCode, seatId, savedSession, roomInfo, seatRequest, phrase, inspectRoom } =
-  props.game
+const { state, connected, busy, selected, roomCode, phrase } = props.game
 const ddz = useDoudizhuView(props.game)
 const gu = useGuandanView(props.game)
 const guActions = useGuandanActions(props.game)
@@ -70,11 +68,7 @@ const isDoudizhu = computed(() => state.value?.game === 'doudizhu')
 const guEligibleIds = computed<readonly string[] | null>(() => gu.privateAction.value?.eligibleIds ?? null)
 const guPlayEnabled = computed(() => gu.playEnabled.value)
 const guPlayedLevel = computed(() => gu.playedLevel.value)
-/**
- * Kind of the room this screen is about: the live snapshot once bound, otherwise the public
- * summary an invite link inspected. Unknown stays the collection name rather than guessing a game.
- */
-const knownGame = computed<GameKind | null>(() => roomInfo.value?.game ?? state.value?.game ?? null)
+const knownGame = computed<GameKind | null>(() => state.value?.game ?? null)
 const gameName = computed(() =>
   knownGame.value === 'guandan' ? '掼蛋' : knownGame.value === 'doudizhu' ? '斗地主' : '桌游合集',
 )
@@ -87,104 +81,8 @@ const handSort = useHandSort({
 })
 
 const joined = computed(() => state.value?.role === 'player' && state.value.selfSeat != null)
-/** A stored seat credential for exactly this URL intent is being re-authenticated right now. */
-const restoring = computed(() => {
-  const saved = savedSession.value
-  return (
-    !joined.value &&
-    !error.value &&
-    saved != null &&
-    saved.role === 'player' &&
-    saved.code === roomCode.value &&
-    saved.seatId === seatId.value
-  )
-})
-
-/* ------------------------------------------------------------ guest invite */
-/** Pending / rejected / cancelled state handed to the join form (matches JoinForm's own shape). */
-interface JoinRequestStatus {
-  status: 'pending' | 'rejected' | 'cancelled'
-  code: string
-  seatId: number
-  message: string
-}
-
-/** Code whose public summary this screen last asked for; never inspected twice in a row. */
-const inspectedCode = ref('')
-
-function inspect(code: string): void {
-  inspectedCode.value = code
-  run(() => inspectRoom(code))
-}
-
-/**
- * An invite link carries a room, not a session, so a guest loads the public summary once
- * (seats and kind only, no hand and no token). A code the controller already resolved is
- * inspected only when its summary is missing; failures stay visible instead of retrying.
- */
-watch(
-  [roomCode, joined, restoring, () => roomInfo.value?.code],
-  () => {
-    const code = roomCode.value
-    if (joined.value || restoring.value) return
-    if (!/^[A-Z0-9]{3,10}$/.test(code)) return
-    if (inspectedCode.value === code || roomInfo.value?.code === code) return
-    inspect(code)
-  },
-  { immediate: true },
-)
-
-/** Roster of the room this screen is showing; a summary of another room is never reused. */
-const roster = computed(() => {
-  const summary = roomInfo.value
-  if (!summary) return null
-  const wanted = inspectedCode.value || roomCode.value
-  return summary.code === wanted ? summary.seats : null
-})
-
-/** This device's own request, and only while it still matches the room on screen. */
-const requestInfo = computed<JoinRequestStatus | null>(() => {
-  const request = seatRequest.value
-  if (!request || request.code !== roomCode.value) return null
-  return { status: request.status, code: request.code, seatId: request.seatId, message: request.message }
-})
-
-/* ------------------------------------------------------- screen / landscape */
-// Fullscreen and orientation lock are gesture-gated, so the 准备 tap asks for them
-// inside the same gesture and an honest gate explains the real answer afterwards.
-// The module only reads the browser: identity, hand, turn and selection survive it.
-const phoneScreen = useGameScreen()
-const {
-  supported: screenSupported,
-  active: screenActive,
-  landscape: screenLandscape,
-  busy: screenBusy,
-  limited: screenLimited,
-  dismissed: screenDismissed,
-  note: screenNote,
-} = phoneScreen
-
-/**
- * The gate matters while the hand is actually in a game: DDZ bids, both games play, and the
- * Guandan tribute/return exchange is part of the same active deal.
- */
-const handInGame = computed(
-  () => phase.value === 'bidding' || phase.value === 'playing' || phase.value === 'tribute',
-)
-/** Landscape with the screen actually granted, or an explicit landscape fallback. */
-const screenSettled = computed(() => screenLandscape.value && (screenActive.value || screenDismissed.value))
-const showPhoneGate = computed(() => joined.value && handInGame.value && !screenSettled.value)
-const gateCanRetry = computed(() => screenSupported.value)
-/** The browser fallback is only offered once the phone is really landscape. */
-const gateCanContinue = computed(() => screenLandscape.value && screenLimited.value)
-
-watch([phase, joined], () => {
-  phoneScreen.refresh()
-})
-
-/** 准备: ask for the game screen first (same gesture), then send the ready command. */
+const handInGame = computed(() => phase.value === 'bidding' || phase.value === 'playing' || phase.value === 'tribute')
 function ready(): void {
-  phoneScreen.enter()
   run(props.game.ready)
 }
 
@@ -241,14 +139,6 @@ function leave(): void {
   props.game.leaveRoom()
 }
 
-/* --------------------------------------------------------------- edit join */
-function join(payload: { code: string; seat: number; name: string }): void {
-  run(() => props.game.joinRoom(payload.code, payload.seat, payload.name))
-}
-
-function request(payload: { code: string; seat: number; name: string }): void {
-  run(() => props.game.requestSeat(payload.code, payload.seat, payload.name))
-}
 </script>
 
 <template>
@@ -275,36 +165,7 @@ function request(payload: { code: string; seat: number; name: string }): void {
       <GameTools :game="props.game" />
     </header>
 
-    <!-- Seat invite opened without a stored credential: this client holds no cards yet. -->
-    <div v-if="!joined && !restoring" class="phone-lobby">
-      <h2 class="panel-title">加入牌桌</h2>
-      <JoinForm
-        compact
-        :saved-session="savedSession"
-        :initial-code="roomCode"
-        :initial-seat="seatId ?? 0"
-        :initial-name="savedSession?.name ?? ''"
-        :roster="roster"
-        :spectator-count="roomInfo?.spectatorCount"
-        :game="knownGame"
-        :request="requestInfo"
-        :busy="busy"
-        @inspect="inspect"
-        @spectate="code => run(() => game.spectateRoom(code))"
-        @join="join"
-        @request="request"
-        @resume="run(props.game.resumeLastRoom)"
-      />
-    </div>
-
-    <div v-else-if="restoring" class="phone-lobby">
-      <BrandMark />
-      <h2>正在恢复牌局</h2>
-      <p class="muted">房间 {{ roomCode }} · {{ (seatId ?? 0) + 1 }} 号座</p>
-    </div>
-
-    <template v-else>
-      <div v-if="phase === 'lobby'" class="phone-lobby">
+    <div v-if="phase === 'lobby'" class="phone-lobby">
         <h2>{{ mySeat?.name ?? '我' }}</h2>
         <p class="muted">{{ (state?.selfSeat ?? 0) + 1 }} 号座 · {{ mySeat?.ready ? '已准备' : '未准备' }}</p>
         <!-- Renaming belongs to the lobby: during play the status row keeps only identity and turn. -->
@@ -432,7 +293,6 @@ function request(payload: { code: string; seat: number; name: string }): void {
         <p v-else class="gesture-hint">点按选牌 · 横向划扫连续选牌 · 上滑出牌</p>
 
       </template>
-    </template>
 
     <div v-if="phase === 'finished' && joined" class="result-reopen"><button class="review-button" type="button" @click="showResult"><AppIcon name="trophy" />查看本局结算</button></div>
     <footer v-if="joined" class="phone-footer">
@@ -440,24 +300,6 @@ function request(payload: { code: string; seat: number; name: string }): void {
       <span>{{ phaseText }}</span>
     </footer>
 
-    <!-- Honest fullscreen/orientation gate: only real APIs, never a fake lock. -->
-    <div v-if="showPhoneGate" class="phone-screen-gate" role="dialog" aria-label="横屏牌局">
-      <div class="phone-screen-panel">
-        <AppIcon class="phone-rotate-icon" name="rotate" />
-        <h2>横屏牌局</h2>
-        <p class="phone-screen-hint">{{ screenNote }}</p>
-        <button
-          v-if="gateCanRetry"
-          class="button primary"
-          type="button"
-          :disabled="screenBusy"
-          @click="phoneScreen.enter"
-        >点击进入横屏牌局</button>
-        <button v-if="gateCanContinue" class="text-link" type="button" @click="phoneScreen.dismiss">
-          继续浏览器横屏
-        </button>
-        <button class="gate-leave" type="button" @click="leave" aria-label="返回大厅"><AppIcon name="home" /><span>返回大厅</span></button>
-      </div>
-    </div>
+    <PhoneTableOrientation :playing="joined && handInGame" @leave="leave" />
   </div>
 </template>

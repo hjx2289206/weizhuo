@@ -62,3 +62,22 @@ test('Portrait chess can use the browser fallback and returning to the landscape
     }finally{scope.stop()}
   });
 });
+
+test('Returning to an invitation or hall releases the game orientation without locking another direction', async () => {
+  await environment(async env => {
+    const preferred = ref<'landscape' | 'portrait' | null>('landscape');
+    const scope = effectScope();
+    const api = scope.run(() => usePhoneScreen(preferred))!;
+    try {
+      api.enter();
+      assert.deepEqual(env.locks, ['landscape']);
+      preferred.value = null;
+      api.enter();
+      assert.equal(env.unlocks(), 1);
+      assert.deepEqual(env.locks, ['landscape']);
+      assert.equal(api.note.value, '');
+      preferred.value = 'portrait';
+      assert.deepEqual(env.locks, ['landscape', 'portrait']);
+    } finally { scope.stop(); }
+  });
+});

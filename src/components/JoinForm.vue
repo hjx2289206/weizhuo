@@ -11,10 +11,11 @@ const props = withDefaults(
     savedSession: SavedSession | null
     /** Room code the controller already resolved from the URL, if any. */
     initialCode: string
-    initialSeat: number
+    initialSeat: number | null
     initialName: string
     /** Public roster after an `inspect`, or null before one. */
     roster: Seat[] | null
+    hostSeatId?: number | null
     /** Kind of the room being joined when it is already known, for the seat choices. */
     game?: GameKind | null
     busy: boolean
@@ -22,6 +23,7 @@ const props = withDefaults(
     /** Live state of this device's own replacement request for exactly this room + seat. */
     request?: JoinRequestStatus | null
     roomLocked?: boolean
+    readonlyRoom?: boolean
     spectatorCount?: number
   }>(),
   { compact: false, game: null, request: null },
@@ -44,7 +46,12 @@ const emit = defineEmits<{
 }>()
 
 const code = ref(props.initialCode)
-const seat = ref(props.initialSeat)
+const chosenSeat = ref<number | null>(null)
+const roster = computed(() => code.value.trim().toUpperCase() === props.initialCode.trim().toUpperCase() ? props.roster : null)
+const seat = computed({
+  get: () => chosenSeat.value ?? props.initialSeat ?? roster.value?.find(entry => !entry.name)?.id ?? roster.value?.[0]?.id ?? 0,
+  set: (value: number) => { chosenSeat.value = value },
+})
 /** Filled by the guarded watch below, never straight from props: see its comment. */
 const name = ref('')
 const notice = ref('')
@@ -53,13 +60,12 @@ watch(
   () => props.initialCode,
   (value) => {
     if (value) code.value = value
+    chosenSeat.value = null
   },
 )
 watch(
   () => props.initialSeat,
-  (value) => {
-    if (Number.isSafeInteger(value)) seat.value = value
-  },
+  () => { chosenSeat.value = null },
 )
 
 /**
@@ -68,7 +74,7 @@ watch(
  * offered as its own option so the select can show what the link asked for.
  */
 const seatIds = computed(() => {
-  if (props.roster) return props.roster.map((entry) => entry.id)
+  if (roster.value) return roster.value.map((entry) => entry.id)
   const count = expectedSeatCount(props.game)
   return Array.from({ length: count }, (_, index) => index)
 })
@@ -79,9 +85,9 @@ const seatOptions = computed(() => {
 })
 
 /** The link (or the typed seat) points at a seat this room does not have. */
-const seatInvalid = computed(() => props.roster != null && !props.roster.some((entry) => entry.id === seat.value))
+const seatInvalid = computed(() => roster.value != null && !roster.value.some((entry) => entry.id === seat.value))
 
-const target = computed(() => props.roster?.find((entry) => entry.id === seat.value) ?? null)
+const target = computed(() => roster.value?.find((entry) => entry.id === seat.value) ?? null)
 /** Someone else is sitting there, so taking it needs the host's approval. */
 const occupied = computed(() => target.value !== null && target.value.name !== null)
 /** This browser already owns the seat: resume the exact identity instead of asking for it. */
@@ -127,9 +133,9 @@ const requestStatusText = computed(() => {
 })
 
 function seatLabel(id: number): string {
-  const entry = props.roster?.find(candidate => candidate.id === id)
+  const entry = roster.value?.find(candidate => candidate.id === id)
   const label = isBlackFirstGame(props.game) ? id === 0 ? '黑方' : '白方' : props.game === 'chess' ? id === 0 ? '白方' : '黑方' : props.game === 'xiangqi' ? id === 0 ? '红方' : '黑方' : `${id + 1} 号座`
-  if (!entry) return props.roster ? `${label} · 不存在` : label
+  if (!entry) return roster.value ? `${label} · 不存在` : label
   if (!entry.name) return `${label} · 空`
   return `${label} · ${entry.name}（${seatStatus(entry)}）`
 }
@@ -200,7 +206,7 @@ const submitLabel = computed(() => (owned.value ? '继续游戏' : occupied.valu
       <p class="muted">输入房间号与座位号；座位被占用时可申请替换，等待房主同意。</p>
     </template>
     <div class="form-grid">
-      <label v-if="!roomLocked" class="field">
+      <label v-if="!roomLocked && !readonlyRoom" class="field">
         房间号
         <input v-model="code" type="text" autocomplete="off" maxlength="10" placeholder="如 8F3K" />
       </label>
@@ -215,7 +221,7 @@ const submitLabel = computed(() => (owned.value ? '继续游戏' : occupied.valu
         <input v-model="name" type="text" autocomplete="nickname" maxlength="8" placeholder="最多 8 个字" />
       </label>
     </div>
-    <p v-if="spectatorCount !== undefined" class="muted">旁观 {{ spectatorCount }} 人</p>
+    <p v-if="spectatorCount && !readonlyRoom" class="muted">旁观 {{ spectatorCount }} 人</p>
 
     <div v-if="roster && !roomLocked" class="room-roster">
       <div
@@ -225,7 +231,7 @@ const submitLabel = computed(() => (owned.value ? '继续游戏' : occupied.valu
         :class="{ 'is-empty': !entry.name, offline: !entry.connected && !entry.isBot && !entry.autoPlay }"
       >
         <span class="seat-name">{{ entry.name ?? `${entry.id + 1} 号座（空）` }}</span>
-        <span v-if="entry.name" class="automation-status">{{ seatStatus(entry) }}</span>
+        <span v-if="entry.name" class="automation-status">{{ entry.id === hostSeatId ? '房主 · ' : '' }}{{ seatStatus(entry) }}</span>
       </div>
     </div>
 
@@ -240,9 +246,9 @@ const submitLabel = computed(() => (owned.value ? '继续游戏' : occupied.valu
     <p v-if="requestStatusText" class="muted" role="status">{{ requestStatusText }}</p>
 
     <div class="dock-actions">
-      <button v-if="!roomLocked" class="button ghost" type="button" :disabled="busy" @click="inspect">查看房间</button>
+      <button v-if="!roomLocked && !readonlyRoom" class="button ghost" type="button" :disabled="busy" @click="inspect">查看房间</button>
       <button v-if="!roomLocked" class="button secondary" type="button" :disabled="busy" @click="spectate">旁观</button>
-      <button class="button primary" type="submit" :disabled="busy || pendingHere">{{ submitLabel }}</button>
+      <button class="button primary" type="submit" :disabled="busy || pendingHere || seatInvalid">{{ submitLabel }}</button>
     </div>
   </form>
 </template>

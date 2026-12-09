@@ -504,3 +504,29 @@
 @media (prefers-reduced-motion: reduce) {
   .sheet-layer .game-sheet { animation: none; }
 }
+
+@media (orientation: portrait) and (max-width: 600px) {
+  .platform-lobby { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .platform-lobby .lobby-main { grid-row: 1; gap: 15px; }
+  .platform-lobby .app-rail {
+    grid-row: 2;
+    flex-direction: row;
+    justify-content: space-around;
+    gap: 2px;
+    padding: 5px max(6px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  }
+  .platform-lobby .app-rail-brand { display: none; }
+  .platform-lobby .app-rail-item, .platform-lobby .app-rail-foot .tool-button { min-width: 42px; min-height: 44px; padding-inline: 4px; }
+  .platform-lobby .app-rail-foot { margin: 0; }
+  .platform-lobby .lobby-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .platform-lobby .lobby-join label { width: auto; min-width: 0; flex: 1; }
+  .platform-lobby .lobby-join :is(label, button) { min-height: 44px; }
+  .platform-lobby .lobby-hero { grid-template-columns: minmax(0, 1fr); }
+  .platform-lobby .lobby-quick { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto; }
+  .platform-lobby .quick-tile { padding-inline: 8px; }
+  .platform-lobby .shelf-tiles { grid-auto-columns: minmax(120px, 45%); }
+  .home-join-dialog .form-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .home-join-dialog .room-roster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-join-dialog .join-panel :is(input, select) { font-size: 16px; }
+  .home-join-dialog .dock-actions { flex-wrap: wrap; }
+}

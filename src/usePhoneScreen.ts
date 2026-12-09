@@ -89,7 +89,7 @@ export interface PhoneScreenApi {
   dismiss(): void;
 }
 
-export function usePhoneScreen(preferred: Readonly<Ref<'landscape' | 'portrait'>> = ref('landscape')): PhoneScreenApi {
+export function usePhoneScreen(preferred: Readonly<Ref<'landscape' | 'portrait' | null>> = ref('landscape')): PhoneScreenApi {
   const supported = ref(fullscreenSupported());
   const active = ref(fullscreenElement() !== null);
   const landscape = ref(viewportIsLandscape());
@@ -106,12 +106,13 @@ export function usePhoneScreen(preferred: Readonly<Ref<'landscape' | 'portrait'>
     active.value = fullscreenElement() !== null;
     landscape.value = viewportIsLandscape();
     // The browser fallback is granted for this orientation stay; rotating away must gate again.
-    if (landscape.value !== (preferred.value === 'landscape')) dismissed.value = false;
+    if (!preferred.value || landscape.value !== (preferred.value === 'landscape')) dismissed.value = false;
   }
 
   /** Orientation lock only works inside native fullscreen, so it runs after that resolves. */
   function lockPreferredOrientation(): void {
-    if (disposed) return;
+    const direction = preferred.value;
+    if (disposed || !direction) return;
     const epoch = ++orientationEpoch;
     const orientation = orientationApi();
     if (!orientation || typeof orientation.lock !== 'function') {
@@ -120,7 +121,7 @@ export function usePhoneScreen(preferred: Readonly<Ref<'landscape' | 'portrait'>
     }
     let attempt: Promise<void>;
     try {
-      attempt = orientation.lock(preferred.value);
+      attempt = orientation.lock(direction);
     } catch {
       lockState.value = 'rejected';
       return;
@@ -190,7 +191,7 @@ export function usePhoneScreen(preferred: Readonly<Ref<'landscape' | 'portrait'>
    */
   function dismiss(): void {
     landscape.value = viewportIsLandscape();
-    if (landscape.value !== (preferred.value === 'landscape')) {
+    if (!preferred.value || landscape.value !== (preferred.value === 'landscape')) {
       dismissed.value = false;
       return;
     }
@@ -202,6 +203,7 @@ export function usePhoneScreen(preferred: Readonly<Ref<'landscape' | 'portrait'>
   );
 
   const note = computed(() => {
+    if (!preferred.value) return '';
     if (preferred.value === 'portrait') {
       if (!supported.value) return '当前浏览器不支持网页全屏，可以直接竖屏下棋。';
       if (denied.value || lockState.value === 'rejected' || lockState.value === 'unsupported') return '请保持手机竖屏，直接在浏览器中下棋。';

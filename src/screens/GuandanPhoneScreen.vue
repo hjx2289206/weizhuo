@@ -6,7 +6,7 @@ import GameTools from '../components/GameTools.vue'
 import { inject } from 'vue'
 import { GAME_TOOLS } from '../gameTools'
 import AppIcon from '../components/AppIcon.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import type { GameController } from '../useGame'
 import { useGuandanActions } from '../useGuandanActions'
 import AutoPlayControl from '../components/AutoPlayControl.vue'
@@ -22,7 +22,7 @@ import QuickPhraseControl from '../components/QuickPhraseControl.vue'
 import SeatRequestPanel from '../components/SeatRequestPanel.vue'
 import { useDealAnimation } from '../useDealAnimation'
 import { useHandMotion } from '../useHandMotion'
-import { useGameScreen } from '../siteScreen'
+import PhoneTableOrientation from '../components/PhoneTableOrientation.vue'
 import { useHandSort } from '../useHandSort'
 import { useGuandanView } from './useGuandanView'
 
@@ -100,30 +100,8 @@ const counterOpen = ref(false)
 const counterReady = computed(() => phase.value === 'playing' || phase.value === 'finished')
 
 /* ---------------------------------------------------------- screen / gate */
-const phoneScreen = useGameScreen()
-const {
-  supported: screenSupported,
-  active: screenActive,
-  landscape: screenLandscape,
-  busy: screenBusy,
-  limited: screenLimited,
-  dismissed: screenDismissed,
-  note: screenNote,
-} = phoneScreen
-
-const phoneInGame = computed(() => phase.value === 'playing' || phase.value === 'tribute')
-const phoneScreenSettled = computed(() => screenLandscape.value && (screenActive.value || screenDismissed.value))
-const showPhoneGate = computed(() => joined.value && phoneInGame.value && !phoneScreenSettled.value)
-const phoneGateCanRetry = computed(() => screenSupported.value)
-const phoneGateCanContinue = computed(() => screenLandscape.value && screenLimited.value)
-
-watch([phase, joined], () => {
-  phoneScreen.refresh()
-})
-
-/** 准备: ask for the game screen first, then send the ready command. */
+const handInGame = computed(() => phase.value === 'playing' || phase.value === 'tribute')
 function onReady(): void {
-  phoneScreen.enter()
   run(props.game.ready)
 }
 
@@ -221,23 +199,6 @@ function again(): void {
       :level-rank="playedLevel"
       @close="counterOpen = false"
     />
-    <div v-if="showPhoneGate" class="phone-screen-gate" role="dialog" aria-label="横屏牌局">
-      <div class="phone-screen-panel">
-        <AppIcon class="phone-rotate-icon" name="rotate" />
-        <h2>横屏牌局</h2>
-        <p class="phone-screen-hint">{{ screenNote }}</p>
-        <button
-          v-if="phoneGateCanRetry"
-          class="button primary"
-          type="button"
-          :disabled="screenBusy"
-          @click="phoneScreen.enter"
-        >点击进入横屏牌局</button>
-        <button v-if="phoneGateCanContinue" class="text-link" type="button" @click="phoneScreen.dismiss">
-          继续浏览器横屏
-        </button>
-        <button class="gate-leave" type="button" @click="leave" aria-label="返回大厅"><AppIcon name="home" /><span>返回大厅</span></button>
-      </div>
-    </div>
+    <PhoneTableOrientation :playing="joined && handInGame" @leave="leave" />
   </CardTableFrame>
 </template>

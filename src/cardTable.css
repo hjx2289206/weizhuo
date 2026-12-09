@@ -186,3 +186,32 @@
 /* ------------------------------------------- private hand screen (P3) */
 /* the sort chip leaves the top edge to the status line and turn pill: the fan leaves the bottom-left corner free */
 .hand-screen .hand-stage > .hand-sort-chip { top: auto; right: auto; bottom: 10px; left: 10px; }
+
+/* Keep the waiting room usable before a seated player rotates for the deal. */
+@media (orientation: portrait) and (max-width: 600px) {
+  .ready-table { grid-template-rows: minmax(0, 1fr) auto; }
+  .ready-felt {
+    display: grid;
+    align-content: center;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 7px;
+    padding: 12px;
+    overflow: auto;
+  }
+  .ready-oval { inset: 5% 8%; }
+  .ready-table .ready-center, .ready-table .ready-seat[data-seat-id], .ready-table .ready-seat.is-self {
+    position: relative;
+    inset: auto;
+    transform: none;
+    min-width: 0;
+    max-width: none;
+  }
+  .ready-table .ready-center { grid-column: 1 / -1; justify-content: center; margin-bottom: 6px; }
+  .ready-table[data-seats="3"] .ready-seat.is-self { grid-column: 1 / -1; }
+  .ready-empty-actions { flex-wrap: wrap; }
+  .ready-empty-actions button { padding-inline: 5px; }
+  .ready-bar { flex-wrap: wrap; padding: 6px 10px max(9px, env(safe-area-inset-bottom)); }
+  .ready-status { flex-basis: 100%; }
+  .ready-status p { white-space: normal; }
+  .card-table-frame .ready-bar .button { padding-inline: 10px; }
+}
