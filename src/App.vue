@@ -16,6 +16,8 @@ import { provideGameTools } from './gameTools'
 import { provideSiteScreen } from './siteScreen'
 import SiteEntry from './components/SiteEntry.vue'
 import ResultDialog from './components/ResultDialog.vue'
+import CardReplay from './components/CardReplay.vue'
+import { hasCardReplay } from './cardReplay'
 import AppIcon from './components/AppIcon.vue'
 import { computed, ref } from 'vue'
 import { teachingVisible } from './tutorials/visibility'
@@ -37,6 +39,10 @@ const portraitFlow = computed(() => invitedChess.value || game.mode.value !== 'h
 const siteScreen = provideSiteScreen(computed(() => portraitFlow.value ? 'portrait' : 'landscape'))
 const { mode, gameKind, connected, busy, error, clearError, leaveRoom } = game
 const boardAnimating = ref(false)
+const cardReplay = computed(() => {
+  const snapshot = game.state.value
+  return tools.replayOpen.value && hasCardReplay(snapshot) ? snapshot : null
+})
 
 /** Same contract as every screen: a rejected command lands in the shared toast, never silently. */
 function leave(): void {
@@ -73,7 +79,9 @@ function leave(): void {
       </footer>
     </section>
     <HomeScreen v-else :game="game" />
-    <ResultDialog v-if="!teachingVisible && tools.resultOpen.value && game.state.value?.phase === 'finished' && !(portraitBoard && boardAnimating)" :game="game" @close="tools.resultOpen.value = false" />
+    <ResultDialog v-if="!teachingVisible && tools.resultOpen.value && !tools.replayOpen.value && game.state.value?.phase === 'finished' && !(portraitBoard && boardAnimating)"
+      :game="game" @close="tools.resultOpen.value = false" @replay="tools.replayOpen.value = true" />
+    <CardReplay v-if="!teachingVisible && cardReplay" :snapshot="cardReplay" @close="tools.replayOpen.value = false" />
     <SiteEntry v-if="!teachingVisible && (mode === 'home' || invitedChess || gameKind !== null && (gameKind !== 'junqi' || mode === 'spectator'))"
       :strict="mode === 'home' || mode === 'spectator' || invitedChess || portraitBoard" :watching="mode === 'spectator'"
       :orientation="portraitFlow ? 'portrait' : 'landscape'" :screen="siteScreen" />
