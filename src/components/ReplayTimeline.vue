@@ -28,4 +28,10 @@ const emit = defineEmits<{ seek: [step: number]; toggle: []; speed: [rate: numbe
 .replay-transport-row .replay-play { background: var(--replay-accent, #38614c); color: var(--replay-play-ink, #fffaf0); border-color: transparent; }
 .replay-transport-row button:disabled { opacity: .45; }
 .replay-transport-row span { flex: 1; padding-inline: 4px; text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (orientation: landscape) and (max-height: 440px) {
+  .replay-transport { padding: 5px 0; font-size: 11px; }
+  .replay-transport-row { gap: 4px; }
+  .replay-transport-row button, select { padding-inline: 5px; }
+  .replay-transport-row span { padding-inline: 1px; }
+}
 </style>
