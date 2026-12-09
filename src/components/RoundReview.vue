@@ -4,23 +4,22 @@ import type { Snapshot } from '../../shared/protocol'
 import { exportResultImage, resultFromSnapshot, resultSeatLabel } from '../resultHistory'
 import { GAME_DEFINITIONS, isBoardGame } from '../../shared/gameCatalog'
 import { GAME_TOOLS } from '../gameTools'
+import { isAnalyzableGame } from '../../shared/boardAnalysis'
+import { hasCardReplay } from '../cardReplay'
 import AppIcon from './AppIcon.vue'
-import PlayingCard from './PlayingCard.vue'
 const props = defineProps<{ snapshot: Snapshot | null }>()
+const emit = defineEmits<{ replay: [] }>()
 const tools = inject(GAME_TOOLS)
 const result = computed(() => {
   const candidate = props.snapshot ? resultFromSnapshot(props.snapshot) : null
   return candidate ? tools?.records.value.find(r => r.key === candidate.key) ?? candidate : null
 })
-const cursor = ref(0)
 const open = ref(false)
 const boardPage = ref(0)
 const boardPlays = computed(() => result.value?.plays.slice(boardPage.value * 2, boardPage.value * 2 + 2) ?? [])
 const notice = ref('')
 const saving = ref(false)
-watch(() => result.value?.key, () => { cursor.value = Math.max(0, (result.value?.plays.length ?? 1) - 1); open.value = false; boardPage.value = 0; notice.value = '' }, { immediate: true })
-const play = computed(() => result.value?.plays[cursor.value])
-const replayCards = computed(() => props.snapshot?.tablePlays[cursor.value]?.cards ?? [])
+watch(() => result.value?.key, () => { open.value = false; boardPage.value = 0; notice.value = '' })
 const ownScore = computed(() => result.value?.players.find(p => p.seat === props.snapshot?.selfSeat)?.delta)
 const matchEnded = computed(() => props.snapshot?.game === 'guandan' && props.snapshot.guandan.matchWinner !== null)
 const metric = computed(() => {
@@ -65,20 +64,19 @@ async function save(): Promise<void> {
     </div>
     <p class="result-explanation"><AppIcon :name="result.game === 'doudizhu' ? 'counter' : 'users'" /><span>{{ result.detail }}</span></p>
     <div class="review-actions">
-      <button class="review-button" type="button" :aria-expanded="open" @click="open = !open"><AppIcon name="history" />{{ open ? '收起回顾' : '出牌回顾' }}</button>
+      <button v-if="hasCardReplay(snapshot)" class="review-button" type="button" @click="emit('replay')"><AppIcon name="history" />查看复盘</button>
       <button class="review-button" type="button" :disabled="saving" @click="save"><AppIcon name="download" />{{ saving ? '正在生成…' : '保存战绩' }}</button>
-    </div>
-    <div v-if="open && play" class="public-replay" aria-live="polite">
-      <div class="replay-heading"><span>{{ play.name }}</span><small>第 {{ cursor + 1 }} / {{ result.plays.length }} 手</small></div>
-      <div class="replay-cards" aria-label="本手公开出牌"><PlayingCard v-for="card in replayCards" :key="card.id" :card="card" /></div>
-      <div class="replay-controls"><button class="review-button" type="button" :disabled="cursor === 0" @click="cursor--"><AppIcon name="left" />上一手</button><small>仅展示已公开的有效出牌</small><button class="review-button" type="button" :disabled="cursor === result.plays.length - 1" @click="cursor++">下一手<AppIcon name="right" /></button></div>
     </div>
     <p v-if="notice" class="result-notice" role="status">{{ notice }}</p>
   </section>
   <section v-else-if="result" class="round-review">
     <div class="result-hero"><div class="result-seal" aria-hidden="true"><AppIcon name="trophy" /></div><div class="result-heading"><p class="result-eyebrow">{{ GAME_DEFINITIONS[result.game].name }} · 房间 {{ result.code }}</p><h3>{{ result.title }}</h3><p class="result-caption">{{ result.detail }}</p></div></div>
     <p class="result-explanation">{{ result.players.map(p => `${resultSeatLabel(result!.game, p.seat)}：${p.name}`).join(' · ') }}</p>
-    <div class="review-actions"><button class="review-button" :disabled="!result.plays.length" :aria-expanded="open" @click="open = !open"><AppIcon name="history" />行棋回顾</button><button class="review-button" :disabled="saving" @click="save"><AppIcon name="download" />保存战绩</button></div>
+    <div class="review-actions">
+      <button v-if="isAnalyzableGame(result.game)" class="review-button" type="button" @click="emit('replay')"><AppIcon name="history" />查看复盘</button>
+      <button v-else class="review-button" type="button" :disabled="!result.plays.length" :aria-expanded="open" @click="open = !open"><AppIcon name="history" />行棋回顾</button>
+      <button class="review-button" type="button" :disabled="saving" @click="save"><AppIcon name="download" />保存战绩</button>
+    </div>
     <div v-if="open"><ol class="junqi-result-moves"><li v-for="(move, i) in boardPlays" :key="i">{{ move.name }}：{{ move.cards }}</li></ol><nav class="replay-controls"><button class="review-button" :disabled="boardPage === 0" @click="boardPage--">上一页</button><span>{{ boardPage + 1 }} / {{ Math.max(1, Math.ceil(result.plays.length / 2)) }}</span><button class="review-button" :disabled="(boardPage + 1) * 2 >= result.plays.length" @click="boardPage++">下一页</button></nav></div><p v-if="notice" role="status">{{ notice }}</p>
   </section>
 </template>
