@@ -45,7 +45,11 @@ export function readHandSortMode(game: GameKind, store: StorageLike | null): Han
   }
 }
 
-export function writeHandSortMode(game: GameKind, mode: HandSortMode, store: StorageLike | null): void {
+export function writeHandSortMode(
+  game: GameKind,
+  mode: HandSortMode,
+  store: StorageLike | null,
+): void {
   if (!store) return;
   try {
     store.setItem(handSortStorageKey(game), mode);
@@ -60,7 +64,9 @@ export function nextHandSortMode(mode: HandSortMode): HandSortMode {
 }
 
 function strength(card: Card, game: GameKind, level: number | null): number {
-  return game === 'guandan' ? guandanRankStrength(card.rank, level ?? GUANDAN_LEVELS[0]) : card.rank;
+  return game === 'guandan'
+    ? guandanRankStrength(card.rank, level ?? GUANDAN_LEVELS[0])
+    : card.rank;
 }
 
 /** Natural sequence order, used only inside the combo grouping for straight runs. */

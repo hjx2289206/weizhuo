@@ -1,4 +1,12 @@
-import { computed, getCurrentScope, onScopeDispose, ref, watch, type ComputedRef, type Ref } from 'vue';
+import {
+  computed,
+  getCurrentScope,
+  onScopeDispose,
+  ref,
+  watch,
+  type ComputedRef,
+  type Ref,
+} from 'vue';
 
 /**
  * Native fullscreen + orientation plumbing for the phone seat.
@@ -33,7 +41,10 @@ export function fullscreenElement(): Element | null {
 
 export function fullscreenSupported(): boolean {
   const root = document.documentElement as PrefixedElement;
-  return typeof root.requestFullscreen === 'function' || typeof root.webkitRequestFullscreen === 'function';
+  return (
+    typeof root.requestFullscreen === 'function' ||
+    typeof root.webkitRequestFullscreen === 'function'
+  );
 }
 
 /** Fullscreen on the document root, so every dialog stays visible inside it. */
@@ -57,7 +68,8 @@ function orientationApi(): LockableOrientation | null {
 }
 
 function viewportIsLandscape(): boolean {
-  if (typeof window.matchMedia === 'function') return window.matchMedia('(orientation: landscape)').matches;
+  if (typeof window.matchMedia === 'function')
+    return window.matchMedia('(orientation: landscape)').matches;
   return window.innerWidth >= window.innerHeight;
 }
 
@@ -89,7 +101,9 @@ export interface PhoneScreenApi {
   dismiss(): void;
 }
 
-export function usePhoneScreen(preferred: Readonly<Ref<'landscape' | 'portrait' | null>> = ref('landscape')): PhoneScreenApi {
+export function usePhoneScreen(
+  preferred: Readonly<Ref<'landscape' | 'portrait' | null>> = ref('landscape'),
+): PhoneScreenApi {
   const supported = ref(fullscreenSupported());
   const active = ref(fullscreenElement() !== null);
   const landscape = ref(viewportIsLandscape());
@@ -106,7 +120,8 @@ export function usePhoneScreen(preferred: Readonly<Ref<'landscape' | 'portrait' 
     active.value = fullscreenElement() !== null;
     landscape.value = viewportIsLandscape();
     // The browser fallback is granted for this orientation stay; rotating away must gate again.
-    if (!preferred.value || landscape.value !== (preferred.value === 'landscape')) dismissed.value = false;
+    if (!preferred.value || landscape.value !== (preferred.value === 'landscape'))
+      dismissed.value = false;
   }
 
   /** Orientation lock only works inside native fullscreen, so it runs after that resolves. */
@@ -176,13 +191,21 @@ export function usePhoneScreen(preferred: Readonly<Ref<'landscape' | 'portrait' 
 
   // Changing games releases the previous orientation, including during a pending fullscreen
   // request. Its completion uses the current preference rather than a captured landscape value.
-  const stopPreference = watch(preferred, () => {
-    orientationEpoch += 1;
-    try { orientationApi()?.unlock?.(); } catch { /* orientation control unavailable */ }
-    lockState.value = 'idle';
-    if (fullscreenElement() !== null) lockPreferredOrientation();
-    refresh();
-  }, { flush: 'sync' });
+  const stopPreference = watch(
+    preferred,
+    () => {
+      orientationEpoch += 1;
+      try {
+        orientationApi()?.unlock?.();
+      } catch {
+        /* orientation control unavailable */
+      }
+      lockState.value = 'idle';
+      if (fullscreenElement() !== null) lockPreferredOrientation();
+      refresh();
+    },
+    { flush: 'sync' },
+  );
 
   /**
    * Honest fallback for a browser that will not hand over the screen: keep playing
@@ -199,21 +222,27 @@ export function usePhoneScreen(preferred: Readonly<Ref<'landscape' | 'portrait' 
   }
 
   const limited = computed(
-    () => !supported.value || denied.value || lockState.value === 'rejected' || lockState.value === 'unsupported',
+    () =>
+      !supported.value ||
+      denied.value ||
+      lockState.value === 'rejected' ||
+      lockState.value === 'unsupported',
   );
 
   const note = computed(() => {
     if (!preferred.value) return '';
     if (preferred.value === 'portrait') {
       if (!supported.value) return '当前浏览器不支持网页全屏，可以直接竖屏下棋。';
-      if (denied.value || lockState.value === 'rejected' || lockState.value === 'unsupported') return '请保持手机竖屏，直接在浏览器中下棋。';
+      if (denied.value || lockState.value === 'rejected' || lockState.value === 'unsupported')
+        return '请保持手机竖屏，直接在浏览器中下棋。';
       return '棋盘使用竖屏布局，可进入竖屏全屏。';
     }
     if (!supported.value) return '当前浏览器不支持网页全屏。请把手机横过来，直接在浏览器里出牌。';
     if (denied.value) return '浏览器没有授权全屏。可再次点击按钮重试，或直接在浏览器里横屏出牌。';
     if (!landscape.value) {
       if (lockState.value === 'rejected') return '系统拒绝了屏幕方向锁定，请手动把手机横过来。';
-      if (lockState.value === 'unsupported') return '当前浏览器无法锁定屏幕方向，请手动把手机横过来。';
+      if (lockState.value === 'unsupported')
+        return '当前浏览器无法锁定屏幕方向，请手动把手机横过来。';
       return '横屏才能看清手牌，请把手机横过来。';
     }
     return '点击按钮进入全屏横屏牌局。';
@@ -222,9 +251,13 @@ export function usePhoneScreen(preferred: Readonly<Ref<'landscape' | 'portrait' 
   const onChange = (): void => {
     refresh();
   };
-  const media = typeof window.matchMedia === 'function' ? window.matchMedia('(orientation: landscape)') : null;
+  const media =
+    typeof window.matchMedia === 'function' ? window.matchMedia('(orientation: landscape)') : null;
   const legacyMedia = media as
-    | (MediaQueryList & { addListener?: (handler: () => void) => void; removeListener?: (handler: () => void) => void })
+    | (MediaQueryList & {
+        addListener?: (handler: () => void) => void;
+        removeListener?: (handler: () => void) => void;
+      })
     | null;
 
   window.addEventListener('resize', onChange);
@@ -232,7 +265,8 @@ export function usePhoneScreen(preferred: Readonly<Ref<'landscape' | 'portrait' 
   document.addEventListener('fullscreenchange', onChange);
   document.addEventListener('webkitfullscreenchange', onChange);
   document.addEventListener('visibilitychange', onChange);
-  if (media && typeof media.addEventListener === 'function') media.addEventListener('change', onChange);
+  if (media && typeof media.addEventListener === 'function')
+    media.addEventListener('change', onChange);
   else legacyMedia?.addListener?.(onChange);
 
   function teardown(): void {
@@ -244,7 +278,8 @@ export function usePhoneScreen(preferred: Readonly<Ref<'landscape' | 'portrait' 
     document.removeEventListener('fullscreenchange', onChange);
     document.removeEventListener('webkitfullscreenchange', onChange);
     document.removeEventListener('visibilitychange', onChange);
-    if (media && typeof media.removeEventListener === 'function') media.removeEventListener('change', onChange);
+    if (media && typeof media.removeEventListener === 'function')
+      media.removeEventListener('change', onChange);
     else legacyMedia?.removeListener?.(onChange);
   }
   if (getCurrentScope()) onScopeDispose(teardown);

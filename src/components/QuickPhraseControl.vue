@@ -1,31 +1,31 @@
 <script setup lang="ts">
-import AppIcon from './AppIcon.vue'
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { QUICK_PHRASES } from '../../shared/phrases'
-import { HAPTIC_SELECT, vibrate } from '../haptics'
+import AppIcon from './AppIcon.vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { QUICK_PHRASES } from '../../shared/phrases';
+import { HAPTIC_SELECT, vibrate } from '../haptics';
 
-const props = defineProps<{ busy?: boolean; connected?: boolean }>()
-const emit = defineEmits<{ say: [phraseId: string] }>()
+const props = defineProps<{ busy?: boolean; connected?: boolean }>();
+const emit = defineEmits<{ say: [phraseId: string] }>();
 
-const open = ref(false)
-const root = ref<HTMLElement | null>(null)
+const open = ref(false);
+const root = ref<HTMLElement | null>(null);
 
 function choose(phraseId: string): void {
   // Selection feedback belongs to the fixed list, not to the server response.
-  vibrate(HAPTIC_SELECT)
-  emit('say', phraseId)
-  open.value = false
+  vibrate(HAPTIC_SELECT);
+  emit('say', phraseId);
+  open.value = false;
 }
 
 function onOutside(event: PointerEvent): void {
-  if (!open.value) return
-  const target = event.target
-  if (target instanceof Node && root.value?.contains(target)) return
-  open.value = false
+  if (!open.value) return;
+  const target = event.target;
+  if (target instanceof Node && root.value?.contains(target)) return;
+  open.value = false;
 }
 
-onMounted(() => window.addEventListener('pointerdown', onOutside))
-onBeforeUnmount(() => window.removeEventListener('pointerdown', onOutside))
+onMounted(() => window.addEventListener('pointerdown', onOutside));
+onBeforeUnmount(() => window.removeEventListener('pointerdown', onOutside));
 </script>
 
 <template>
@@ -38,7 +38,9 @@ onBeforeUnmount(() => window.removeEventListener('pointerdown', onOutside))
       :aria-expanded="open"
       aria-controls="quick-phrase-menu"
       @click="open = !open"
-    ><AppIcon name="chat" /></button>
+    >
+      <AppIcon name="chat" />
+    </button>
     <div
       v-if="open"
       id="quick-phrase-menu"

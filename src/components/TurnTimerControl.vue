@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed } from 'vue';
 
-const props = defineProps<{ seconds: number; busy?: boolean }>()
-const emit = defineEmits<{ change: [seconds: number] }>()
+const props = defineProps<{ seconds: number; busy?: boolean }>();
+const emit = defineEmits<{ change: [seconds: number] }>();
 
 /** Conventional host presets; a raw value set through another client is still shown honestly. */
-const presets = [0, 15, 30, 60, 90]
+const presets = [0, 15, 30, 60, 90];
 const options = computed(() => {
-  if (presets.includes(props.seconds)) return presets
-  return [...presets, props.seconds].sort((a, b) => a - b)
-})
+  if (presets.includes(props.seconds)) return presets;
+  return [...presets, props.seconds].sort((a, b) => a - b);
+});
 
 function change(event: Event): void {
-  const value = Number((event.target as HTMLSelectElement).value)
-  if (Number.isInteger(value)) emit('change', value)
+  const value = Number((event.target as HTMLSelectElement).value);
+  if (Number.isInteger(value)) emit('change', value);
 }
 </script>
 
@@ -40,8 +40,8 @@ function change(event: Event): void {
   align-items: center;
   gap: 8px;
   flex: none;
-  font-size: 11px;
-  color: #74846a;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
   white-space: nowrap;
 }
 .turn-timer-label {
@@ -53,13 +53,13 @@ function change(event: Event): void {
   border: 1px solid #c7d1b8;
   border-radius: 18px;
   background: #f4f2e6;
-  color: #315d45;
+  color: var(--ink-primary);
   font: inherit;
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: 1;
 }
 .turn-timer-select:focus-visible {
-  outline: 2px solid #b3954e;
+  outline: 2px solid var(--accent-gold);
   outline-offset: 2px;
 }
 .turn-timer-select:disabled {
@@ -68,13 +68,13 @@ function change(event: Event): void {
 @media (max-height: 550px) and (orientation: landscape) {
   .turn-timer-control {
     gap: 5px;
-    font-size: 10px;
+    font-size: var(--text-compact);
   }
   .turn-timer-select {
     min-height: 26px;
     padding-top: 2px;
     padding-bottom: 2px;
-    font-size: 10px;
+    font-size: var(--text-compact);
   }
 }
 </style>

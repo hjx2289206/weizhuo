@@ -211,7 +211,9 @@ function fanPlan(count: number): FanPlan {
   const halfSpan = (count - 1) / 2;
   const wedge = totalWedge(count);
   const step = count > 1 ? wedge / (count - 1) : 0;
-  const angles = Array.from({ length: count }, (_, index) => (count > 1 ? (index - halfSpan) * step : 0));
+  const angles = Array.from({ length: count }, (_, index) =>
+    count > 1 ? (index - halfSpan) * step : 0,
+  );
   const radians = angles.map((deg) => deg / DEG_PER_RAD);
 
   const box = cornerBox();
@@ -265,13 +267,23 @@ function fanPlan(count: number): FanPlan {
  * too narrow for the minimum landscape face the sideways room wins: a narrow fan
  * is still readable, cards hanging off the screen are not.
  */
-function handheldCardWidth(plan: FanPlan | null, width: number, height: number, count: number): number {
+function handheldCardWidth(
+  plan: FanPlan | null,
+  width: number,
+  height: number,
+  count: number,
+): number {
   const bonus = clamp((COUNT_BONUS_BASE - count) * COUNT_BONUS_PER_CARD, 0, MAX_COUNT_BONUS);
   const byHeight = (WIDTH_PER_HEIGHT * height + WIDTH_FLAT) * (1 + bonus);
   if (!plan || plan.halfExtent < EPSILON) return clamp(byHeight, MIN_CARD_WIDTH, MAX_CARD_WIDTH);
   const byWidth = (width / 2 - SIDE_GUTTER) / plan.halfExtent;
-  const byVertical = (height - FOCUS_HEADROOM) / Math.max(EPSILON, plan.span - CARD_ASPECT * MAX_BOTTOM_CROP);
-  return clamp(Math.min(byHeight, byWidth, byVertical), clamp(byWidth, 1, MIN_CARD_WIDTH), MAX_CARD_WIDTH);
+  const byVertical =
+    (height - FOCUS_HEADROOM) / Math.max(EPSILON, plan.span - CARD_ASPECT * MAX_BOTTOM_CROP);
+  return clamp(
+    Math.min(byHeight, byWidth, byVertical),
+    clamp(byWidth, 1, MIN_CARD_WIDTH),
+    MAX_CARD_WIDTH,
+  );
 }
 
 export function computeHandheldGeometry(input: HandheldGeometryInput): HandheldGeometry {
@@ -313,7 +325,9 @@ export function computeHandheldGeometry(input: HandheldGeometryInput): HandheldG
   const cardY = pivotY - cardHeight;
   const cardX = plan.offsets.map((offset) => pivotX + offset * cardWidth);
   const stripX = plan.radians.map(
-    (rad, index) => cardX[index] + rotatedX(-0.5 + CORNER_REVEAL / 2, -CORNER_DEPTH * CARD_ASPECT, rad) * cardWidth,
+    (rad, index) =>
+      cardX[index] +
+      rotatedX(-0.5 + CORNER_REVEAL / 2, -CORNER_DEPTH * CARD_ASPECT, rad) * cardWidth,
   );
 
   return {
@@ -345,7 +359,8 @@ export function cardIndexAt(geometry: HandheldGeometry, x: number): number {
   if (x <= strips[0]) return 0;
   if (x >= strips[last]) return last;
   for (let index = 0; index < last; index += 1) {
-    if (x <= strips[index + 1]) return x < (strips[index] + strips[index + 1]) / 2 ? index : index + 1;
+    if (x <= strips[index + 1])
+      return x < (strips[index] + strips[index + 1]) / 2 ? index : index + 1;
   }
   return last;
 }

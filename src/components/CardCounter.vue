@@ -1,29 +1,31 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { guandanRankStrength } from '../../shared/guandan'
-import type { Card, TablePlay } from '../../shared/protocol'
-import { buildCardCounter } from '../cardCounter'
+import { computed } from 'vue';
+import { guandanRankStrength } from '../../shared/guandan';
+import type { Card, TablePlay } from '../../shared/protocol';
+import { buildCardCounter } from '../cardCounter';
 
 const props = withDefaults(
   defineProps<{
     /** Viewer's own current hand (never an opponent's). */
-    hand: Card[]
+    hand: Card[];
     /** Public accepted-play history for the round; only `cards` is read. */
-    plays: TablePlay[]
-    deckCount?: 1 | 2
+    plays: TablePlay[];
+    deckCount?: 1 | 2;
     /** Guandan played level; when set, rows are ordered by Guandan strength and the level row is marked. */
-    levelRank?: number | null
+    levelRank?: number | null;
   }>(),
   { deckCount: 1, levelRank: null },
-)
+);
 
 /** One row per rank, strongest first. Guandan adds level/wild marking and its own rank order. */
 const rows = computed(() => {
-  const entries = buildCardCounter(props.hand, props.plays, props.deckCount)
-  const level = props.levelRank
-  if (level == null) return entries
-  return [...entries].sort((left, right) => guandanRankStrength(right.rank, level) - guandanRankStrength(left.rank, level))
-})
+  const entries = buildCardCounter(props.hand, props.plays, props.deckCount);
+  const level = props.levelRank;
+  if (level == null) return entries;
+  return [...entries].sort(
+    (left, right) => guandanRankStrength(right.rank, level) - guandanRankStrength(left.rank, level),
+  );
+});
 
 /** Face glyphs; jokers and 2/A/K/Q/J/10 differ from their raw rank number. */
 const GLYPH_BY_RANK: Record<number, string> = {
@@ -35,11 +37,11 @@ const GLYPH_BY_RANK: Record<number, string> = {
   12: 'Q',
   11: 'J',
   10: '10',
-}
+};
 
 function kindOf(rank: number): 'joker' | 'level' | 'normal' {
-  if (rank >= 16) return 'joker'
-  return props.levelRank === rank ? 'level' : 'normal'
+  if (rank >= 16) return 'joker';
+  return props.levelRank === rank ? 'level' : 'normal';
 }
 </script>
 

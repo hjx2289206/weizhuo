@@ -1,17 +1,17 @@
 <script setup lang="ts">
 /** Header sound switch: one shared reactive state, persisted in localStorage. */
-import AppIcon from './AppIcon.vue'
-import { soundOn, toggleSound, unlockAudio } from '../sound'
+import AppIcon from './AppIcon.vue';
+import { soundOn, toggleSound, unlockAudio } from '../sound';
 
 /** `label` shows the switch as a labelled row, e.g. inside the table's overflow menu. */
-defineProps<{ label?: boolean }>()
+defineProps<{ label?: boolean }>();
 
-const on = soundOn
+const on = soundOn;
 
 function click(): void {
-  toggleSound()
+  toggleSound();
   // Turning sounds on is itself a gesture, so lift any autoplay block right here.
-  if (on.value) unlockAudio()
+  if (on.value) unlockAudio();
 }
 </script>
 

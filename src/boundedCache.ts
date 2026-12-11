@@ -12,7 +12,10 @@ export class BoundedCache<T> {
   }
   set(key: string, value: T, bytes: number): void {
     const old = this.entries.get(key);
-    if (old) { this.bytes -= old.bytes; this.entries.delete(key); }
+    if (old) {
+      this.bytes -= old.bytes;
+      this.entries.delete(key);
+    }
     if (bytes > this.budget) return;
     this.entries.set(key, { value, bytes });
     this.bytes += bytes;
@@ -22,6 +25,10 @@ export class BoundedCache<T> {
       this.entries.delete(key);
     }
   }
-  get size(): number { return this.entries.size; }
-  get byteSize(): number { return this.bytes; }
+  get size(): number {
+    return this.entries.size;
+  }
+  get byteSize(): number {
+    return this.bytes;
+  }
 }

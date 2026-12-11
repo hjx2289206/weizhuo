@@ -33,7 +33,12 @@ const PAINT_SLOP_PX = 16;
 const PAINT_DOMINANCE = 1.35;
 const CARD_SELECTOR = '[data-card-id]';
 /** `overflow` values that crop an element's contents. */
-const CLIPPING_OVERFLOW: Record<string, true> = { hidden: true, clip: true, auto: true, scroll: true };
+const CLIPPING_OVERFLOW: Record<string, true> = {
+  hidden: true,
+  clip: true,
+  auto: true,
+  scroll: true,
+};
 
 /** Viewport-space rectangle a card can actually be painted in. */
 interface Surface {
@@ -115,7 +120,12 @@ export function useHandheldGesture(options: HandheldGestureOptions): HandheldGes
   function paintedSurface(root: HTMLElement, rect: DOMRect): Surface {
     const left = rect.left + root.clientLeft;
     const top = rect.top + root.clientTop;
-    const surface: Surface = { left, top, right: left + root.clientWidth, bottom: top + root.clientHeight };
+    const surface: Surface = {
+      left,
+      top,
+      right: left + root.clientWidth,
+      bottom: top + root.clientHeight,
+    };
     for (let ancestor = root.parentElement; ancestor; ancestor = ancestor.parentElement) {
       const crop = cropOf(ancestor);
       if (!crop) continue;
@@ -305,7 +315,8 @@ export function useHandheldGesture(options: HandheldGestureOptions): HandheldGes
     const target = active.captureTarget;
     if (target instanceof HTMLElement) {
       try {
-        if (target.hasPointerCapture(active.pointerId)) target.releasePointerCapture(active.pointerId);
+        if (target.hasPointerCapture(active.pointerId))
+          target.releasePointerCapture(active.pointerId);
       } catch {
         /* element already detached */
       }

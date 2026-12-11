@@ -1,0 +1,9 @@
+dist/
+node_modules/
+smoke/
+.ai/
+.board-ai/
+.guandan/
+.douzero/
+package-lock.json
+*.min.*

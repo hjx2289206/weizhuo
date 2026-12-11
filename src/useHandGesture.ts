@@ -42,7 +42,8 @@ export function useHandGesture(options: HandGestureOptions): HandGestureHandlers
   let frame = 0;
 
   function cardIdAt(x: number, y: number): string | null {
-    if (typeof document === 'undefined' || typeof document.elementFromPoint !== 'function') return null;
+    if (typeof document === 'undefined' || typeof document.elementFromPoint !== 'function')
+      return null;
     const hit = document.elementFromPoint(x, y);
     const element = hit instanceof Element ? hit.closest(CARD_SELECTOR) : null;
     const id = element instanceof HTMLElement ? element.dataset.cardId : undefined;
@@ -115,7 +116,8 @@ export function useHandGesture(options: HandGestureOptions): HandGestureHandlers
     const target = active.captureTarget;
     if (target) {
       try {
-        if (target.hasPointerCapture(active.pointerId)) target.releasePointerCapture(active.pointerId);
+        if (target.hasPointerCapture(active.pointerId))
+          target.releasePointerCapture(active.pointerId);
       } catch {
         /* element already detached */
       }

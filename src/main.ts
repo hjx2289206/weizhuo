@@ -1,5 +1,6 @@
 import { createApp } from 'vue';
 import { detectInAppBrowser } from '../shared/inAppBrowser';
+import './styles/tokens.css';
 import './style.css';
 import './collection.css';
 import './cardMotion.css';

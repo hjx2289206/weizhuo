@@ -1,37 +1,39 @@
 <script setup lang="ts">
-import CardTableBoard from '../components/CardTableBoard.vue'
-import CardTableFrame from '../components/CardTableFrame.vue'
-import ReadyTable from '../components/ReadyTable.vue'
-import GameTools from '../components/GameTools.vue'
-import { inject } from 'vue'
-import { GAME_TOOLS } from '../gameTools'
-import AppIcon from '../components/AppIcon.vue'
-import { computed, ref } from 'vue'
-import type { TablePlay } from '../../shared/protocol'
-import type { GameController } from '../useGame'
-import AutoPlayControl from '../components/AutoPlayControl.vue'
-import PlayActions from '../components/PlayActions.vue'
-import CounterFloat from '../components/CounterFloat.vue'
-import FanHand from '../components/FanHand.vue'
-import HandSortControl from '../components/HandSortControl.vue'
-import HostTools from '../components/HostTools.vue'
-import QuickPhraseControl from '../components/QuickPhraseControl.vue'
-import SoundToggle from '../components/SoundToggle.vue'
-import SeatRequestPanel from '../components/SeatRequestPanel.vue'
-import { useDealAnimation } from '../useDealAnimation'
-import { useHandMotion } from '../useHandMotion'
-import PhoneTableOrientation from '../components/PhoneTableOrientation.vue'
-import { useHandSort } from '../useHandSort'
-import { useDoudizhuView } from './useDoudizhuView'
+import CardTableBoard from '../components/CardTableBoard.vue';
+import CardTableFrame from '../components/CardTableFrame.vue';
+import ReadyTable from '../components/ReadyTable.vue';
+import GameTools from '../components/GameTools.vue';
+import { inject } from 'vue';
+import { GAME_TOOLS } from '../gameTools';
+import AppIcon from '../components/AppIcon.vue';
+import { computed, ref } from 'vue';
+import type { TablePlay } from '../../shared/protocol';
+import type { GameController } from '../useGame';
+import AutoPlayControl from '../components/AutoPlayControl.vue';
+import PlayActions from '../components/PlayActions.vue';
+import CounterFloat from '../components/CounterFloat.vue';
+import FanHand from '../components/FanHand.vue';
+import HandSortControl from '../components/HandSortControl.vue';
+import HostTools from '../components/HostTools.vue';
+import QuickPhraseControl from '../components/QuickPhraseControl.vue';
+import SoundToggle from '../components/SoundToggle.vue';
+import SeatRequestPanel from '../components/SeatRequestPanel.vue';
+import { useDealAnimation } from '../useDealAnimation';
+import { useHandMotion } from '../useHandMotion';
+import PhoneTableOrientation from '../components/PhoneTableOrientation.vue';
+import { useHandSort } from '../useHandSort';
+import { useDoudizhuView } from './useDoudizhuView';
 
-const props = defineProps<{ game: GameController }>()
-const tools = inject(GAME_TOOLS)
-function showResult(): void { if (tools) tools.resultOpen.value = true }
-const { state, connected, busy, selected } = props.game
-const stageEl = ref<HTMLElement | null>(null)
-const dealMotion = useDealAnimation(state)
-useHandMotion(state, stageEl, dealMotion, false)
-const view = useDoudizhuView(props.game)
+const props = defineProps<{ game: GameController }>();
+const tools = inject(GAME_TOOLS);
+function showResult(): void {
+  if (tools) tools.resultOpen.value = true;
+}
+const { state, connected, busy, selected } = props.game;
+const stageEl = ref<HTMLElement | null>(null);
+const dealMotion = useDealAnimation(state);
+useHandMotion(state, stageEl, dealMotion, false);
+const view = useDoudizhuView(props.game);
 const {
   ddz,
   phase,
@@ -64,56 +66,56 @@ const {
   addBot,
   removeBot,
   autoPlayEnabled,
-} = view
+} = view;
 
-const joined = computed(() => state.value?.role === 'player' && state.value.selfSeat != null)
+const joined = computed(() => state.value?.role === 'player' && state.value.selfSeat != null);
 
 function sayPhrase(phraseId: string): void {
-  view.run(() => props.game.sayPhrase(phraseId))
+  view.run(() => props.game.sayPhrase(phraseId));
 }
 
 function transferHost(nextSeatId: number): void {
-  view.run(() => props.game.transferHost(nextSeatId))
+  view.run(() => props.game.transferHost(nextSeatId));
 }
 
 function removeOfflineSeats(): void {
-  view.run(() => props.game.removeOfflineSeats())
+  view.run(() => props.game.removeOfflineSeats());
 }
 
 function dissolveRoom(): void {
-  view.run(() => props.game.dissolveRoom())
+  view.run(() => props.game.dissolveRoom());
 }
-const isHost = computed(() => state.value?.isHost === true)
+const isHost = computed(() => state.value?.isHost === true);
 /** Local-only ordering: this game has no server-side hand order to preserve. */
-const handSort = useHandSort({ game: () => 'doudizhu', hand: () => myHand.value })
-const pendingRequests = computed(() => state.value?.seatRequests ?? [])
-const plays = computed<TablePlay[]>(() => state.value?.tablePlays ?? [])
+const handSort = useHandSort({ game: () => 'doudizhu', hand: () => myHand.value });
+const pendingRequests = computed(() => state.value?.seatRequests ?? []);
+const plays = computed<TablePlay[]>(() => state.value?.tablePlays ?? []);
 
 /* ---------------------------------------------------- 记牌器 + public bottom */
-const counterOpen = ref(false)
+const counterOpen = ref(false);
 /** Landlord decided: the bottom has an owner, so it is public and counting is meaningful. */
 const landlordSettled = computed(
   () => (phase.value === 'playing' || phase.value === 'finished') && ddz.value?.landlord != null,
-)
+);
 
 /** Caption over the private hand was removed: the phone keeps only a small self avatar. */
-const selfName = computed(() => mySeat.value?.name?.trim() || '我')
-const selfInitial = computed(() => selfName.value.slice(0, 1))
+const selfName = computed(() => mySeat.value?.name?.trim() || '我');
+const selfInitial = computed(() => selfName.value.slice(0, 1));
 
-const handInGame = computed(() => phase.value === 'bidding' || phase.value === 'playing')
+const handInGame = computed(() => phase.value === 'bidding' || phase.value === 'playing');
 function onReady(): void {
-  run(props.game.ready)
+  run(props.game.ready);
 }
 
 function decide(requestId: string, approve: boolean): void {
-  run(() => props.game.decideSeatRequest(requestId, approve))
+  run(() => props.game.decideSeatRequest(requestId, approve));
 }
 
 function leave(): void {
-  props.game.leaveRoom()
+  props.game.leaveRoom();
 }
 
-const bidValues = [0, 1, 2, 3]
+const bidValues = [0, 1, 2, 3];
 </script>
 
 <template>
@@ -125,7 +127,10 @@ const bidValues = [0, 1, 2, 3]
           :class="{ 'is-landlord': myRole === '地主' }"
           :title="selfName"
           :aria-label="myRole === '地主' ? `${selfName} · 地主` : selfName"
-        >{{ selfInitial }}<AppIcon v-if="myRole === '地主'" class="landlord-mark" name="crown" /></span>
+        >
+          {{ selfInitial }}
+          <AppIcon v-if="myRole === '地主'" class="landlord-mark" name="crown" />
+        </span>
       </span>
     </template>
     <template #tools>
@@ -146,22 +151,37 @@ const bidValues = [0, 1, 2, 3]
     </template>
     <template #more>
       <button
-        class="counter-toggle table-more-row" aria-label="记牌器"
+        class="counter-toggle table-more-row"
+        aria-label="记牌器"
         type="button"
         data-closes-menu
         :aria-pressed="counterOpen"
         :disabled="!landlordSettled"
         :title="landlordSettled ? '打开记牌器' : '确定地主后可记牌'"
         @click="counterOpen = !counterOpen"
-      ><AppIcon name="counter" /><span>记牌器</span><small v-if="!landlordSettled">定地主后可用</small></button>
+      >
+        <AppIcon name="counter" />
+        <span>记牌器</span>
+        <small v-if="!landlordSettled">定地主后可用</small>
+      </button>
       <SoundToggle class="table-more-row" label />
       <GameTools class="table-more-row" :game="props.game" label="设置与规则" />
     </template>
 
-    <ReadyTable v-if="phase === 'lobby'" :game="props.game" :view="view" bot-engine="DouZero" @ready="onReady" />
+    <ReadyTable
+      v-if="phase === 'lobby'"
+      :game="props.game"
+      :view="view"
+      bot-engine="DouZero"
+      @ready="onReady"
+    />
 
     <template v-else>
-      <CardTableBoard :state="state" :deal="dealMotion" :self-hint="phase === 'finished' ? winnerText : turnText" />
+      <CardTableBoard
+        :state="state"
+        :deal="dealMotion"
+        :self-hint="phase === 'finished' ? winnerText : turnText"
+      />
 
       <div v-if="phase === 'bidding'" class="phone-table-actions">
         <span class="selection-count">{{ bidStatusText }}</span>
@@ -173,11 +193,19 @@ const bidValues = [0, 1, 2, 3]
             type="button"
             :disabled="!canBid(value)"
             @click="run(() => props.game.bid(value))"
-          >{{ value === 0 ? '不叫' : `${value} 分` }}</button>
+          >
+            {{ value === 0 ? '不叫' : `${value} 分` }}
+          </button>
         </div>
       </div>
 
-      <div v-else-if="phase === 'playing' && autoPlayEnabled" class="phone-table-actions table-autoplay-note" role="status">托管中，机器人替你出牌；点右上角「取消托管」接回</div>
+      <div
+        v-else-if="phase === 'playing' && autoPlayEnabled"
+        class="phone-table-actions table-autoplay-note"
+        role="status"
+      >
+        托管中，机器人替你出牌；点右上角「取消托管」接回
+      </div>
 
       <PlayActions
         v-else-if="phase === 'playing'"
@@ -190,9 +218,22 @@ const bidValues = [0, 1, 2, 3]
         @pass="run(props.game.pass)"
         @hint="props.game.nextHint"
         @clear="props.game.clearSelection()"
-      ><span class="selection-feedback" :class="{ 'is-invalid': selected.length > 0 && !view.selectionValid.value }" role="status">{{ view.selectionStatus.value }}</span></PlayActions>
+      >
+        <span
+          class="selection-feedback"
+          :class="{ 'is-invalid': selected.length > 0 && !view.selectionValid.value }"
+          role="status"
+        >
+          {{ view.selectionStatus.value }}
+        </span>
+      </PlayActions>
 
-      <div v-else class="result-reopen"><button class="review-button" type="button" @click="showResult"><AppIcon name="trophy" />查看本局结算</button></div>
+      <div v-else class="result-reopen">
+        <button class="review-button" type="button" @click="showResult">
+          <AppIcon name="trophy" />
+          查看本局结算
+        </button>
+      </div>
 
       <div ref="stageEl" class="phone-own-hand">
         <HandSortControl
@@ -210,7 +251,12 @@ const bidValues = [0, 1, 2, 3]
       </div>
     </template>
 
-    <SeatRequestPanel v-if="isHost && pendingRequests.length" :requests="pendingRequests" :busy="busy" @decide="decide" />
+    <SeatRequestPanel
+      v-if="isHost && pendingRequests.length"
+      :requests="pendingRequests"
+      :busy="busy"
+      @decide="decide"
+    />
 
     <CounterFloat
       v-if="counterOpen"

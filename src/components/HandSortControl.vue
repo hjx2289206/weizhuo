@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import AppIcon from './AppIcon.vue'
-import { computed } from 'vue'
-import { HAND_SORT_LABELS, type HandSortMode } from '../handSort'
+import AppIcon from './AppIcon.vue';
+import { computed } from 'vue';
+import { HAND_SORT_LABELS, type HandSortMode } from '../handSort';
 
-const props = defineProps<{ mode: HandSortMode }>()
-defineEmits<{ cycle: [] }>()
-const label = computed(() => HAND_SORT_LABELS[props.mode])
+const props = defineProps<{ mode: HandSortMode }>();
+defineEmits<{ cycle: [] }>();
+const label = computed(() => HAND_SORT_LABELS[props.mode]);
 </script>
 
 <template>
@@ -17,7 +17,8 @@ const label = computed(() => HAND_SORT_LABELS[props.mode])
     @pointerdown.stop
     @click.stop="$emit('cycle')"
   >
-    <AppIcon class="hand-sort-icon" name="sort" />{{ label }}
+    <AppIcon class="hand-sort-icon" name="sort" />
+    {{ label }}
   </button>
 </template>
 
@@ -26,7 +27,7 @@ const label = computed(() => HAND_SORT_LABELS[props.mode])
   position: absolute;
   top: 4px;
   right: 8px;
-  z-index: 30;
+  z-index: var(--z-hud);
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -35,9 +36,9 @@ const label = computed(() => HAND_SORT_LABELS[props.mode])
   border: 1px solid #c7d1b8;
   border-radius: 20px;
   background: #f8f5e8e8;
-  color: #5d7052;
+  color: var(--ink-secondary);
   font: inherit;
-  font-size: 10px;
+  font-size: var(--text-xs);
   line-height: 1;
   white-space: nowrap;
   box-shadow: 0 2px 8px #153e3314;
@@ -51,11 +52,11 @@ const label = computed(() => HAND_SORT_LABELS[props.mode])
   transform: scale(0.96);
 }
 .hand-sort-chip:focus-visible {
-  outline: 2px solid #b3954e;
+  outline: 2px solid var(--accent-gold);
   outline-offset: 2px;
 }
 .hand-sort-icon {
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: 1;
   opacity: 0.8;
 }
@@ -65,7 +66,7 @@ const label = computed(() => HAND_SORT_LABELS[props.mode])
     right: 5px;
     min-height: 20px;
     padding: 2px 7px;
-    font-size: 9px;
+    font-size: var(--text-compact);
   }
 }
 </style>

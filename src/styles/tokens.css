@@ -1,0 +1,93 @@
+/* Single source of truth for design tokens across the tabletop collection. */
+:root {
+  /* Paper Surfaces */
+  --surface-paper: #f5f1e7;
+  --surface-paper-elevated: #fffdf6;
+  --surface-paper-subtle: #ede8da;
+  --surface-paper-warm: #f8f0da;
+  --surface-paper-border: #d5d1bf;
+  --surface-paper-border-strong: #bdb9a4;
+
+  /* Felt Surfaces */
+  --surface-felt: #174b40;
+  --surface-felt-deep: #103a31;
+  --surface-felt-bright: #1f5546;
+  --surface-felt-panel: #09201bb8;
+
+  /* Ink / Text Colors (>= 4.5:1 WCAG AA contrast on paper) */
+  --ink-primary: #193c34;
+  --ink-secondary: #39574b;
+  --ink-muted: #55685d;
+  --ink-subtle: #5d6f64;
+
+  /* Felt Text & Accent */
+  --felt-ink: #f4eedc;
+  --felt-muted: #c8dad0;
+  --felt-gold: #dfc58a;
+  --felt-line: #d6be8759;
+
+  /* Brand & Semantic */
+  --brand-green: #174b40;
+  --brand-green-hover: #216050;
+  --accent-gold: #b8964e;
+  --accent-gold-soft: #ddc28a;
+  --accent-gold-ink: #7a5c22;
+  --accent-red: #b84233;
+  --accent-red-soft: #dfbbb0;
+  --accent-success: #2f6e4e;
+  --accent-success-bg: #dcecd8;
+
+  /* Typography */
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    'Noto Sans CJK SC', system-ui, sans-serif;
+  --font-serif:
+    'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', 'SimSun', Georgia, serif;
+  --text-compact: 11px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-2xl: 28px;
+
+  /* Radii & Shadows */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 2px 8px #15352d14;
+  --shadow-md: 0 10px 28px #15352d1f;
+  --shadow-lg: 0 22px 60px #09201a47;
+
+  /* Semantic Z-index Scale */
+  --z-base: 1;
+  --z-board: 5;
+  --z-hand: 10;
+  --z-hud: 30;
+  --z-header: 50;
+  --z-popover: 80;
+  --z-modal: 100;
+  --z-toast: 200;
+  --z-gate: 300;
+  --z-preview: 400;
+
+  /* Backward-compatible aliases */
+  --paper: var(--surface-paper);
+  --ink: var(--ink-primary);
+  --green: var(--brand-green);
+  --gold: var(--accent-gold);
+  --red: var(--accent-red);
+  --collection-paper: var(--surface-paper);
+  --collection-ink: var(--ink-primary);
+  --collection-muted: var(--ink-muted);
+  --collection-line: var(--surface-paper-border);
+  --collection-gold: var(--accent-gold);
+  --ui-paper: var(--surface-paper-elevated);
+  --ui-ink: var(--ink-primary);
+  --ui-muted: var(--ink-muted);
+  --ui-line: var(--surface-paper-border);
+  --ui-gold: var(--accent-gold);
+}

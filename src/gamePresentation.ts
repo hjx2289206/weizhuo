@@ -1,5 +1,5 @@
-import { GAME_KINDS } from '../shared/gameCatalog'
-import type { GameKind } from '../shared/protocol'
+import { GAME_KINDS } from '../shared/gameCatalog';
+import type { GameKind } from '../shared/protocol';
 
 export const GAME_NOTES: Record<GameKind, string> = {
   doudizhu: '3 人 · 1 副牌 · 地主对农民',
@@ -11,9 +11,9 @@ export const GAME_NOTES: Record<GameKind, string> = {
   reversi: '8×8 格 · 夹住翻子 · 子多者胜',
   chess: '双人同屏 / 联机 · 竖屏对弈',
   junqi: '双人 / 四国暗棋 · 竖屏对弈',
-}
+};
 
 // The rules sheet puts the two chess games next to each other.
-const tabs: GameKind[] = GAME_KINDS.filter(game => game !== 'chess')
-tabs.splice(tabs.indexOf('xiangqi') + 1, 0, 'chess')
-export const RULE_TABS: readonly GameKind[] = tabs
+const tabs: GameKind[] = GAME_KINDS.filter((game) => game !== 'chess');
+tabs.splice(tabs.indexOf('xiangqi') + 1, 0, 'chess');
+export const RULE_TABS: readonly GameKind[] = tabs;

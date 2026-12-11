@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { PhraseMessage } from '../../shared/protocol'
+import type { PhraseMessage } from '../../shared/protocol';
 
-defineProps<{ phrase: PhraseMessage | null }>()
+defineProps<{ phrase: PhraseMessage | null }>();
 </script>
 
 <template>

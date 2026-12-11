@@ -1,78 +1,83 @@
 <script setup lang="ts">
-import AppIcon from './AppIcon.vue'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type { Phase, RoomMode, Seat } from '../../shared/protocol'
+import AppIcon from './AppIcon.vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import type { Phase, RoomMode, Seat } from '../../shared/protocol';
 
 const props = defineProps<{
-  seats: Seat[]
-  roomMode: RoomMode
-  selfSeat: number | null
-  phase: Phase
-  busy?: boolean
-  canClearEmpty?: boolean
-}>()
+  seats: Seat[];
+  roomMode: RoomMode;
+  selfSeat: number | null;
+  phase: Phase;
+  busy?: boolean;
+  canClearEmpty?: boolean;
+}>();
 
 const emit = defineEmits<{
-  transfer: [seatId: number]
-  removeOffline: []
-  clearEmpty: []
-  dissolve: []
-}>()
+  transfer: [seatId: number];
+  removeOffline: [];
+  clearEmpty: [];
+  dissolve: [];
+}>();
 
-const open = ref(false)
-const confirming = ref(false)
-const targetSeat = ref<number | null>(null)
-const root = ref<HTMLElement | null>(null)
+const open = ref(false);
+const confirming = ref(false);
+const targetSeat = ref<number | null>(null);
+const root = ref<HTMLElement | null>(null);
 
 const transferTargets = computed(() =>
-  props.seats.filter((seat) => seat.name !== null && seat.connected && !seat.isBot && seat.id !== props.selfSeat),
-)
+  props.seats.filter(
+    (seat) => seat.name !== null && seat.connected && !seat.isBot && seat.id !== props.selfSeat,
+  ),
+);
 const offlineSeats = computed(() =>
-  props.seats.filter((seat) => seat.name !== null && !seat.connected && !seat.isBot && !seat.autoPlay),
-)
-const canTransfer = computed(() => props.roomMode === 'phone' && transferTargets.value.length > 0)
-const canRemoveOffline = computed(() => props.phase === 'lobby' && offlineSeats.value.length > 0)
+  props.seats.filter(
+    (seat) => seat.name !== null && !seat.connected && !seat.isBot && !seat.autoPlay,
+  ),
+);
+const canTransfer = computed(() => props.roomMode === 'phone' && transferTargets.value.length > 0);
+const canRemoveOffline = computed(() => props.phase === 'lobby' && offlineSeats.value.length > 0);
 
 watch(transferTargets, (targets) => {
-  if (targetSeat.value !== null && !targets.some((seat) => seat.id === targetSeat.value)) targetSeat.value = null
-})
+  if (targetSeat.value !== null && !targets.some((seat) => seat.id === targetSeat.value))
+    targetSeat.value = null;
+});
 
 function close(): void {
-  open.value = false
-  confirming.value = false
+  open.value = false;
+  confirming.value = false;
 }
 
 function transfer(): void {
-  const seatId = targetSeat.value
-  if (seatId === null) return
-  emit('transfer', seatId)
-  close()
+  const seatId = targetSeat.value;
+  if (seatId === null) return;
+  emit('transfer', seatId);
+  close();
 }
 
 function removeOffline(): void {
-  emit('removeOffline')
-  close()
+  emit('removeOffline');
+  close();
 }
 
 function clearEmpty(): void {
-  emit('clearEmpty')
-  close()
+  emit('clearEmpty');
+  close();
 }
 
 function dissolve(): void {
-  emit('dissolve')
-  close()
+  emit('dissolve');
+  close();
 }
 
 function onOutside(event: PointerEvent): void {
-  if (!open.value) return
-  const target = event.target
-  if (target instanceof Node && root.value?.contains(target)) return
-  close()
+  if (!open.value) return;
+  const target = event.target;
+  if (target instanceof Node && root.value?.contains(target)) return;
+  close();
 }
 
-onMounted(() => window.addEventListener('pointerdown', onOutside))
-onBeforeUnmount(() => window.removeEventListener('pointerdown', onOutside))
+onMounted(() => window.addEventListener('pointerdown', onOutside));
+onBeforeUnmount(() => window.removeEventListener('pointerdown', onOutside));
 </script>
 
 <template>
@@ -85,7 +90,9 @@ onBeforeUnmount(() => window.removeEventListener('pointerdown', onOutside))
       :aria-expanded="open"
       aria-controls="host-tools-menu"
       @click="open = !open"
-    ><AppIcon name="crown" /></button>
+    >
+      <AppIcon name="crown" />
+    </button>
     <div v-if="open" id="host-tools-menu" class="host-tools-menu" role="menu" aria-label="房主工具">
       <div class="host-tools-heading">
         <span>房主工具</span>
@@ -106,7 +113,10 @@ onBeforeUnmount(() => window.removeEventListener('pointerdown', onOutside))
             type="button"
             :disabled="busy || targetSeat === null"
             @click="transfer"
-          ><AppIcon name="swap" />转让</button>
+          >
+            <AppIcon name="swap" />
+            转让
+          </button>
         </div>
       </div>
 
@@ -116,7 +126,10 @@ onBeforeUnmount(() => window.removeEventListener('pointerdown', onOutside))
           type="button"
           :disabled="busy || !canRemoveOffline"
           @click="removeOffline"
-        ><AppIcon name="users" />移除离线座位{{ offlineSeats.length ? `（${offlineSeats.length}）` : '' }}</button>
+        >
+          <AppIcon name="users" />
+          移除离线座位{{ offlineSeats.length ? `（${offlineSeats.length}）` : '' }}
+        </button>
         <p v-if="!canRemoveOffline" class="host-tools-note">当前没有离线玩家。</p>
         <button
           v-if="canClearEmpty"
@@ -124,7 +137,10 @@ onBeforeUnmount(() => window.removeEventListener('pointerdown', onOutside))
           type="button"
           :disabled="busy"
           @click="clearEmpty"
-        ><AppIcon name="trash" />清理空位</button>
+        >
+          <AppIcon name="trash" />
+          清理空位
+        </button>
       </div>
 
       <div class="host-tools-section host-tools-danger">
@@ -134,12 +150,27 @@ onBeforeUnmount(() => window.removeEventListener('pointerdown', onOutside))
           type="button"
           :disabled="busy"
           @click="confirming = true"
-        ><AppIcon name="close" />解散房间</button>
+        >
+          <AppIcon name="close" />
+          解散房间
+        </button>
         <template v-else>
           <p class="host-tools-confirm">解散后所有玩家都会被带回大厅，确定吗？</p>
           <div class="host-tools-row">
-            <button class="button small ghost" type="button" :disabled="busy" @click="confirming = false">取消</button>
-            <button class="button small host-tools-confirm-button" type="button" :disabled="busy" @click="dissolve">
+            <button
+              class="button small ghost"
+              type="button"
+              :disabled="busy"
+              @click="confirming = false"
+            >
+              取消
+            </button>
+            <button
+              class="button small host-tools-confirm-button"
+              type="button"
+              :disabled="busy"
+              @click="dissolve"
+            >
               确认解散
             </button>
           </div>

@@ -1,24 +1,24 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue';
 
-const props = defineProps<{ name: string | null; busy: boolean }>()
-const emit = defineEmits<{ (e: 'save', name: string): void }>()
+const props = defineProps<{ name: string | null; busy: boolean }>();
+const emit = defineEmits<{ (e: 'save', name: string): void }>();
 
-const draft = ref(props.name ?? '')
+const draft = ref(props.name ?? '');
 watch(
   () => props.name,
   (value) => {
-    draft.value = value ?? ''
+    draft.value = value ?? '';
   },
-)
+);
 
-const trimmed = computed(() => draft.value.trim())
-const dirty = computed(() => trimmed.value !== (props.name ?? '').trim())
-const valid = computed(() => trimmed.value.length > 0 && trimmed.value.length <= 8)
+const trimmed = computed(() => draft.value.trim());
+const dirty = computed(() => trimmed.value !== (props.name ?? '').trim());
+const valid = computed(() => trimmed.value.length > 0 && trimmed.value.length <= 8);
 
 function submit(): void {
-  if (!dirty.value || !valid.value) return
-  emit('save', trimmed.value)
+  if (!dirty.value || !valid.value) return;
+  emit('save', trimmed.value);
 }
 </script>
 
@@ -32,6 +32,8 @@ function submit(): void {
       :placeholder="name ? '修改昵称' : '昵称'"
       aria-label="昵称"
     />
-    <button class="button small ghost" type="submit" :disabled="busy || !dirty || !valid">改名</button>
+    <button class="button small ghost" type="submit" :disabled="busy || !dirty || !valid">
+      改名
+    </button>
   </form>
 </template>

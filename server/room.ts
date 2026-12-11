@@ -4,27 +4,15 @@
 // game engine owns cards, phases, turn order, legality, results and public play history. This file
 // never contains a rule of a specific game, and the engine never sees a peer, socket or token.
 
-import { randomBytes } from 'node:crypto';
 import { isBlackFirstGame, GAME_DEFINITIONS, type GameDefinition } from '../shared/gameCatalog';
-import { dealDuration } from '../shared/dealAnimation';
 import { isTableSeatCount, phoneSeats } from '../shared/tableSeats';
-import {
-  BOARD_CLOCK_PRESETS, boardClockBudget, boardClockOptions, initialBoardClockTime, spendBoardClock,
-  type BoardClockPreset, type BoardClockSide, type BoardClockTime, type BoardClockView,
-} from '../shared/boardClock';
 import type {
-  Card,
-  DoudizhuGameFields,
   ErrorCode,
   GameKind,
-  GameView,
-  GuandanGameFields,
   Phase,
   PhraseMessage,
   Position,
-  RoomAutomation,
   RoomMode,
-  RoomRole,
   RoomSnapshotFields,
   RoomSummary,
   Seat,
@@ -32,223 +20,55 @@ import type {
   ServerMessage,
   Snapshot,
 } from '../shared/protocol';
-import { guandanRankStrength } from '../shared/guandan';
 import { quickPhrase } from '../shared/phrases';
-import { douZeroPolicy, type DouZeroPolicy, type DouZeroState } from './bots/douzero';
-import {
-  defaultGuandanAgent,
-  guandanPolicy,
-  type GuandanAgentKey,
-  type GuandanPolicy,
-  type GuandanTurnInput,
-} from './bots/guandan';
+import { douZeroPolicy, type DouZeroPolicy } from './bots/douzero';
+import { defaultGuandanAgent, guandanPolicy, type GuandanAgentKey, type GuandanPolicy } from './bots/guandan';
 import { guandanCollector } from './collect/collector';
-import { DoudizhuGame } from './games/doudizhu';
 import { JunqiGame } from './games/junqi';
-import { XiangqiGame } from './games/xiangqi';
 import { ChessGame } from './games/chess';
+import { XiangqiGame } from './games/xiangqi';
 import { StoneGame } from './games/stones';
 import { ReversiGame } from './games/reversi';
 import { stoneSideName } from '../shared/stones';
-import { BOARD_AI_DIFFICULTIES, boardAiLabel, isBoardAiDifficulty, isBoardAiGame, type BoardAiConfig } from '../shared/boardAi';
+import { boardAiLabel, isBoardAiGame } from '../shared/boardAi';
 import { boardUndoTarget, type BoardUndoSide } from '../shared/boardUndo';
-import { analysisRecord, isAnalyzableView, type AnalyzableView, type AnalysisPosition, type BoardAnalysisResult } from '../shared/boardAnalysis';
+import { isAnalyzableView } from '../shared/boardAnalysis';
 import { boardAnalysisPolicy, type BoardAnalysisPolicy } from './bots/boardAnalysis';
 import { boardAiPolicy, type BoardAiPolicy } from './bots/boardAi';
-import { BOARD_AI_ADAPTERS, boardAiContext } from './bots/boardAiAdapters';
+import { BOARD_AI_ADAPTERS } from './bots/boardAiAdapters';
 import { GuandanGame } from './games/guandan';
 import { PaodekuaiGame } from './games/paodekuai';
 import { createPlayStamper } from './games/playLog';
-import type { GameCommandType, GameContext, GameResult, RoomGame, TimeoutAction } from './games/types';
+import type { GameCommandType, RoomGame } from './games/types';
+import { AutomationController } from './room/automationController';
+import { BoardAiController } from './room/boardAiController';
+import { BoardClockController } from './room/boardClockController';
+import {
+  BOUND_ELSEWHERE,
+  ENGINE_FACTORIES,
+  MAX_REMEMBERED_ACTIONS,
+  MAX_REMEMBERED_REQUESTS,
+  MAX_SPECTATORS,
+  newToken,
+  normalizeName,
+  PHONE_SEATS,
+  PHRASE_COOLDOWN_MS,
+  SEAT_WORDS,
+  SPECTATOR_PREFIX,
+  TWO_SEATS,
+  type DealPresentation,
+  type Peer,
+  type Player,
+  type RoomEngineSetup,
+  type SeatRequestRecord,
+  type Spectator,
+} from './room/types';
 
-const MAX_REMEMBERED_ACTIONS = 256;
-const MAX_REMEMBERED_REQUESTS = 64;
-const MAX_SPECTATORS = 8;
-const ANALYSIS_PROGRESS_MS = 500;
-
-interface PendingBoardAnalysis {
-  room: Room;
-  roundId: string;
-  controller: AbortController;
-  positions: AnalysisPosition[];
-  lastPublishedAt: number;
-}
-
-/** Retain the server's single slot until the policy has closed its engine session. */
-let activeBoardAnalysis: PendingBoardAnalysis | null = null;
-/** The separator is outside the alphabet of player and table credentials. */
-const SPECTATOR_PREFIX = 'spectator:';
-
-/** Bot action cadence: a visible, cancellable gap between two automatic actions. */
-const AUTOMATION_INTERVAL_MS = 600;
-/** Guandan keeps a short readable pause without adding 600ms to every model call. */
-const GUANDAN_AUTOMATION_INTERVAL_MS = 250;
-/** Hard cap on one inference round trip before the room gives up and reports it. */
-const AUTOMATION_TIMEOUT_MS = 20_000;
-/** Quick phrases are human-paced; this only suppresses accidental double taps. */
-const PHRASE_COOLDOWN_MS = 900;
-
-/** One socket owns one identity: a bound connection returns to the hall before taking another. */
-const BOUND_ELSEWHERE = '你已经在一个房间里，请先返回大厅';
-
-const ENGINE_FACTORIES: Record<GameKind, (context: GameContext) => RoomGame> = {
-  doudizhu: (context) => new DoudizhuGame(context),
-  guandan: (context) => new GuandanGame(context),
-  paodekuai: (context) => new PaodekuaiGame(context),
-  xiangqi: () => new XiangqiGame(),
-  go: () => new StoneGame('go'),
-  gomoku: () => new StoneGame('gomoku'),
-  reversi: () => new ReversiGame(),
-  chess: () => new ChessGame(),
-  junqi: () => new JunqiGame(),
-};
-
-const TWO_SEATS: readonly Position[] = [{ x: .5, y: .88, angle: 0 }, { x: .5, y: .12, angle: 180 }];
-
-/**
- * Canonical phone seats per game, in seat order, following the table convention
- * (bottom 0deg, left 90deg, top 180deg, right -90deg): Doudizhu bottom/left/right,
- * Guandan bottom/right/top/left so that next=right and partner=opposite.
- */
-const PHONE_SEATS: Partial<Record<GameKind, readonly Position[]>> = {
-  chess: TWO_SEATS,
-  go: TWO_SEATS,
-  gomoku: TWO_SEATS,
-  reversi: TWO_SEATS,
-  xiangqi: TWO_SEATS,
-  junqi: TWO_SEATS,
-  doudizhu: [
-    { x: 0.5, y: 0.88, angle: 0 },
-    { x: 0.1, y: 0.5, angle: 90 },
-    { x: 0.9, y: 0.5, angle: -90 },
-  ],
-  guandan: [
-    { x: 0.5, y: 0.88, angle: 0 },
-    { x: 0.9, y: 0.5, angle: -90 },
-    { x: 0.5, y: 0.12, angle: 180 },
-    { x: 0.1, y: 0.5, angle: 90 },
-  ],
-};
-
-const SEAT_WORDS: Record<number, string> = { 2: '两', 3: '三', 4: '四', 5: '五', 6: '六', 7: '七', 8: '八' };
-
-/** In-process engine construction for tests; the socket create path only passes a GameKind. */
-export interface RoomEngineSetup {
-  definition: GameDefinition;
-  createEngine(context: GameContext): RoomGame;
-}
-
-/** Transport-agnostic connection handle owned by the socket layer. */
-export interface Peer {
-  id: string;
-  role: RoomRole;
-  seatId: number | null;
-  token: string | null;
-  /** Room this peer is bound to; set by the bind* methods below. */
-  room: Room | null;
-  /**
-   * Room holding this still-unbound connection's pending seat request, so the socket layer can
-   * cancel the request when the socket closes. Null for bound peers and idle waiters.
-   */
-  requestRoom: Room | null;
-  send(message: ServerMessage): void;
-  /** Close the underlying socket when a fresher connection resumes the same identity. */
-  supersede(): void;
-}
-
-/** Roster/identity/automation only: cards and per-seat play state belong to the game engine. */
-interface Player {
-  seatId: number;
-  name: string;
-  token: string;
-  ready: boolean;
-  connected: boolean;
-  peer: Peer | null;
-  /** Host-added DouZero robot: no socket, and never granted host rights. */
-  isBot: boolean;
-  /** Played automatically by Room: a bot, or a human who opted into 托管 themselves. */
-  autoPlay: boolean;
-  /** Guandan bots only: which DanLM bundle plays this seat (strong transformer or the small ONNX). */
-  botAgent?: GuandanAgentKey;
-  /** Both games: the difficulty tier the host chose for this robot. */
-  botStrength?: 'strong' | 'easy';
-}
-
-interface Spectator {
-  peer: Peer | null;
-  lastPhraseAt: number;
-}
-
-/** One scheduled or in-flight automatic action; the room keeps at most one at a time. */
-interface PendingDecision {
-  seatId: number;
-  /** Room automation generation when this decision was authorised. */
-  generation: number;
-  phase: 'bidding' | 'playing' | 'tribute';
-  turn: number | null;
-  version: number;
-  historyLength: number;
-  trickStartIndex: number;
-  handSignature: string;
-  token: string;
-  /** Guandan exchange decisions only: which owed card this seat still owes. */
-  tributeKind?: 'tribute' | 'return';
-  eligibleSignature?: string;
-  timer: NodeJS.Timeout | undefined;
-  guard: NodeJS.Timeout | undefined;
-  controller: AbortController | null;
-}
-
-interface PendingBoardAi {
-  controller: AbortController;
-  timer?: NodeJS.Timeout;
-  guard?: NodeJS.Timeout;
-  roundId: string;
-  ply: number;
-  side: 0 | 1;
-  epoch: number;
-  difficulty: BoardAiConfig['difficulty'];
-}
-
-/** One open replacement request; kept after the decision so repeats stay idempotent. */
-/** One human decision covered by the host's turn clock. */
-interface TurnTimerTarget {
-  seatId: number;
-  kind: 'bid' | 'play' | 'tribute' | 'return';
-  /** Credential of the occupant: a seat takeover starts a fresh clock. */
-  token: string;
-  /** Guandan exchange choices only: exact eligible set, so a hand change re-arms. */
-  eligibleSignature: string;
-}
-
-interface SeatRequestRecord {
-  id: string;
-  peer: Peer;
-  seatId: number;
-  name: string;
-  previousName: string;
-  /** Occupant token when the request was filed; a newer occupant makes the request stale. */
-  previousToken: string;
-  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
-  message: string;
-}
-
-function newToken(): string {
-  return randomBytes(24).toString('base64url');
-}
-
-/** Free-form display name: trimmed, capped at 8 chars, seat default when empty. */
-function normalizeName(raw: unknown, seatId: number): string {
-  const trimmed = typeof raw === 'string' ? raw.trim().slice(0, 8) : '';
-  return trimmed.length > 0 ? trimmed : `玩家${seatId + 1}`;
-}
+export type { Peer, RoomEngineSetup } from './room/types';
 
 export class Room {
-  private boardAiConfig: BoardAiConfig | null = null;
-  private boardAiError: string | null = null;
-  private pendingBoardAi: PendingBoardAi | null = null;
   private dealSequence = 0;
-  private dealPresentation: { id: number; startedAt: number; seatCount: number; cardsPerSeat: number } | null = null;
+  private dealPresentation: DealPresentation | null = null;
   readonly code: string;
   readonly roomMode: RoomMode;
   /** Room age only: expiry is driven by continuous empty time, never by this. */
@@ -281,32 +101,15 @@ export class Room {
   private readonly policy: DouZeroPolicy;
   /** Guandan runtime for bots and 托管; injected like the Doudizhu one for tests. */
   private readonly guandanPolicy: GuandanPolicy;
-  /** Public runtime failure for this room; null until automation actually fails here. */
-  private automationFailure: string | null = null;
   /** Opt-in collection bookkeeping: which dealSeed instance and deal already recorded a result. */
   private collectSeedRef: object | null = null;
   private collectFinishDeal = -1;
   /** Room-local instance counter of observed deal seeds; joins deals rows with commands. */
   private collectDealSeq = 0;
-  /** Bumped whenever pending automation must be discarded (toggle, takeover, restart, ...). */
-  private automationEpoch = 0;
-  private pendingDecision: PendingDecision | null = null;
-  private nextAutomationAt = 0;
-  /** Host-selected per-decision clock; 0 keeps the previous untimed behaviour. */
-  private turnLimitSeconds = 0;
-  private turnTimer: NodeJS.Timeout | null = null;
-  private turnTimerDeadline: number | null = null;
-  private turnTimerSeat: number | null = null;
-  private turnTimerSignature: string | null = null;
-  /** Bumped whenever the armed timer is cleared, so a queued callback cannot act twice. */
-  private turnTimerEpoch = 0;
 
-  private boardClockPreset: BoardClockPreset = 'off';
-  private boardClockTimes: [BoardClockTime, BoardClockTime] = [initialBoardClockTime('off'), initialBoardClockTime('off')];
-  private boardClockRun: { side: BoardClockSide; startedAt: number } | null = null;
-  private boardClockTimer: NodeJS.Timeout | null = null;
-  private pendingBoardAnalysis: PendingBoardAnalysis | null = null;
-  private boardAnalysis: BoardAnalysisResult | null = null;
+  private readonly boardClock: BoardClockController;
+  private readonly boardAi: BoardAiController;
+  private readonly automation: AutomationController;
 
   constructor(
     code: string,
@@ -314,9 +117,9 @@ export class Room {
     game: GameKind | RoomEngineSetup,
     policy: DouZeroPolicy = douZeroPolicy,
     guandanBridge: GuandanPolicy = guandanPolicy,
-    private readonly boardPolicy: BoardAiPolicy = boardAiPolicy,
+    boardPolicy: BoardAiPolicy = boardAiPolicy,
     private readonly boardNow: () => number = () => performance.now(),
-    private readonly analysisPolicy: BoardAnalysisPolicy = boardAnalysisPolicy,
+    analysisPolicy: BoardAnalysisPolicy = boardAnalysisPolicy,
   ) {
     this.definition = typeof game === 'string' ? GAME_DEFINITIONS[game] : game.definition;
     const { name, roomModes, minSeats, maxSeats, seatCount } = this.definition;
@@ -329,19 +132,113 @@ export class Room {
     this.policy = policy;
     this.guandanPolicy = guandanBridge;
     const context = createPlayStamper(code);
-    context.onDeal = (seatCount, cardsPerSeat) => {
-      this.dealPresentation = { id: ++this.dealSequence, startedAt: Date.now(), seatCount, cardsPerSeat };
+    context.onDeal = (dealtSeats, cardsPerSeat) => {
+      this.dealPresentation = { id: ++this.dealSequence, startedAt: Date.now(), seatCount: dealtSeats, cardsPerSeat };
     };
     this.engine = typeof game === 'string' ? ENGINE_FACTORIES[game](context) : game.createEngine(context);
     if (this.seatCount !== seatCount) throw new Error(`${name}的引擎座位数与目录不一致`);
     this.players = Array.from({ length: this.seatCount }, () => null);
     const fixed = typeof game === 'string' ? PHONE_SEATS[game] : undefined;
-    if (roomMode === 'phone') this.positions = fixed ? fixed.map(seat => ({ ...seat })) : phoneSeats(this.seatCount);
-    else if (fixed && game !== 'doudizhu') this.positions = fixed.map(seat => ({ ...seat }));
+    if (roomMode === 'phone') this.positions = fixed ? fixed.map((seat) => ({ ...seat })) : phoneSeats(this.seatCount);
+    else if (fixed && game !== 'doudizhu') this.positions = fixed.map((seat) => ({ ...seat }));
+
+    const room = this;
+    this.automation = new AutomationController({
+      get code() { return room.code; },
+      get definition() { return room.definition; },
+      get engine() { return room.engine; },
+      get seatCount() { return room.seatCount; },
+      get version() { return room.version; },
+      get players() { return room.players; },
+      get dealPresentation() { return room.dealPresentation; },
+      get policy() { return room.policy; },
+      get guandanPolicy() { return room.guandanPolicy; },
+      paused: () => room.paused(),
+      isManaged: (player) => room.isManaged(player),
+      recordCommand: (seatId, type, payload) => room.recordCommand(seatId, type, payload),
+      onAutomationCommitted: () => {
+        room.version += 1;
+        room.refreshAutomation();
+        room.automation.refreshTurnTimer();
+        room.broadcast();
+      },
+      onAutomationFailed: () => {
+        room.version += 1;
+        room.automation.refreshTurnTimer();
+        room.broadcast();
+      },
+      onTurnTimeoutCommitted: () => {
+        room.version += 1;
+        room.refreshAutomation();
+        room.automation.refreshTurnTimer();
+        room.broadcast();
+      },
+    });
+
+    this.boardClock = new BoardClockController({
+      get kind() { return room.engine.kind; },
+      get phase() { return room.phase; },
+      get hostConnected() { return room.hostConnected; },
+      boardNow: () => room.boardNow(),
+      paused: () => room.paused(),
+      turn: () => room.engine.view(null).turn,
+      boardAiSide: () => room.boardAi.config?.side ?? null,
+      flagSide: (side) => Boolean(room.engine.flag?.(side).ok),
+      invalidateAutomation: () => room.invalidateAutomation(),
+      onTimeoutExpired: () => {
+        room.version += 1;
+        room.broadcast();
+      },
+    });
+
+    this.boardAi = new BoardAiController(
+      {
+        get sharedChess() { return room.sharedChess; },
+        get hostConnected() { return room.hostConnected; },
+        view: () => room.engine.view(null),
+        command: (seatId, type, payload) => room.engine.command(seatId, type, payload),
+        paused: () => room.paused(),
+        automationEpoch: () => room.automation.epoch,
+        boardNow: () => room.boardNow(),
+        hasHumanAt: (side) => {
+          const occupant = room.players[side];
+          return Boolean(occupant && !occupant.isBot);
+        },
+        isBotAt: (side) => Boolean(room.players[side]?.isBot),
+        setBotSeat: (side, botName) => {
+          const bot = room.newBot(side, undefined, 'strong');
+          delete bot.botStrength;
+          bot.name = botName;
+          room.players[side] = bot;
+        },
+        clearBotSeat: (side) => { room.players[side] = null; },
+        cancelPendingSeat: (seatId, message) => room.cancelPendingSeat(seatId, message),
+        invalidateAutomation: () => room.invalidateAutomation(),
+        onAiMoveCommitted: () => {
+          room.version += 1;
+          room.boardClock.refresh();
+          room.refreshAutomation();
+          room.automation.refreshTurnTimer();
+          room.broadcast();
+        },
+        onAiFailed: () => {
+          room.version += 1;
+          room.broadcast();
+        },
+        onAnalysisUpdated: () => {
+          room.version += 1;
+          room.broadcast();
+        },
+      },
+      boardPolicy,
+      analysisPolicy,
+    );
   }
 
   /** Two local people share one authenticated tablet; neither occupies a remote seat. */
-  private get sharedChess(): boolean { return this.roomMode === 'tablet' && this.definition.category === 'board' && this.engine.kind !== 'junqi'; }
+  private get sharedChess(): boolean {
+    return this.roomMode === 'tablet' && this.definition.category === 'board' && this.engine.kind !== 'junqi';
+  }
 
   get phase(): Phase {
     return this.engine.phase;
@@ -353,7 +250,7 @@ export class Room {
    */
   get empty(): boolean {
     if (this.hostPeer !== null) return false;
-    if (this.pendingDecision !== null) return false;
+    if (this.automation.hasPendingDecision) return false;
     return this.players.every((p) => p === null || p.isBot || !p.connected);
   }
 
@@ -457,7 +354,7 @@ export class Room {
   }
 
   private get spectatorCount(): number {
-    return [...this.spectators.values()].filter(spectator => spectator.peer !== null).length;
+    return [...this.spectators.values()].filter((spectator) => spectator.peer !== null).length;
   }
 
   bindSpectator(peer: Peer, requestId: string): void {
@@ -493,8 +390,16 @@ export class Room {
   }
 
   private sendSpectatorSession(peer: Peer, requestId: string): void {
-    peer.send({ type: 'session', id: requestId, code: this.code, game: this.engine.kind,
-      roomMode: this.roomMode, token: peer.token!, role: 'spectator', seatId: null });
+    peer.send({
+      type: 'session',
+      id: requestId,
+      code: this.code,
+      game: this.engine.kind,
+      roomMode: this.roomMode,
+      token: peer.token!,
+      role: 'spectator',
+      seatId: null,
+    });
     peer.send({ type: 'ack', id: requestId });
   }
 
@@ -587,7 +492,7 @@ export class Room {
    * changes until the host approves: hand, name, token, counters and connection all stay put.
    */
   requestSeat(peer: Peer, seatId: number, name: string, requestId: string): void {
-    if (this.boardAiConfig?.side === seatId) { this.fail(peer, requestId, '这是电脑座位，请房主先关闭人机对弈'); return; }
+    if (this.boardAi.config?.side === seatId) { this.fail(peer, requestId, '这是电脑座位，请房主先关闭人机对弈'); return; }
     if (this.sharedChess) { this.fail(peer, requestId, '这是同屏象棋，无需申请座位'); return; }
     if (!requestId) {
       this.fail(peer, requestId, '申请编号无效');
@@ -679,7 +584,7 @@ export class Room {
     }
     const readOnly = type === 'hint' || type === 'phrase';
     const arrivedAt = this.boardNow();
-    if (!readOnly && this.expireBoardClock(arrivedAt)) {
+    if (!readOnly && this.boardClock.expire(arrivedAt)) {
       this.fail(peer, requestId, '用时已耗尽，本局已结束');
       this.version += 1;
       this.broadcast();
@@ -700,11 +605,11 @@ export class Room {
     if (readOnly) return;
     this.version += 1;
     if (type === 'chessMove' || type === 'xiangqiMove' || type === 'stoneMove' || type === 'reversiMove' || type === 'stonePass') {
-      this.completeBoardClockTurn(arrivedAt);
+      this.boardClock.completeTurn(arrivedAt);
     }
-    this.refreshBoardClock(arrivedAt);
+    this.boardClock.refresh(arrivedAt);
     this.refreshAutomation();
-    this.refreshTurnTimer();
+    this.automation.refreshTurnTimer();
     this.broadcast();
   }
 
@@ -721,8 +626,7 @@ export class Room {
         return this.configureBoardAi(peer, payload, id);
       case 'boardAiRetry':
         if (!this.isHost(peer)) return this.fail(peer, id, '只有房主可以重试电脑行棋');
-        if (!this.boardAiConfig || this.phase !== 'playing' || !this.boardAiError) return this.fail(peer, id, '当前没有需要重试的电脑行棋');
-        this.boardAiError = null;
+        if (this.phase !== 'playing' || !this.boardAi.retry()) return this.fail(peer, id, '当前没有需要重试的电脑行棋');
         return true;
       case 'junqiMode':
         return this.setJunqiMode(peer, payload, id);
@@ -822,7 +726,7 @@ export class Room {
       : (view.game === 'go' || view.game === 'gomoku') && type === 'stoneUndo' ? view.stones : null;
     if (!board) return this.fail(peer, id, '本游戏不支持这个操作');
 
-    const computer = this.boardAiConfig;
+    const computer = this.boardAi.config;
     let seat: BoardUndoSide | undefined;
     if (this.sharedChess) {
       if (!this.isHost(peer)) return this.fail(peer, id, '请在创建本局的平板上操作');
@@ -839,14 +743,14 @@ export class Room {
     if (immediate && action !== 'request') return this.fail(peer, id, '当前对局没有协商悔棋请求');
     if (seat === undefined) return this.fail(peer, id, '本局还没有可以撤销的着法');
     // A request can race a computer reply. Stop the search before changing its history.
-    if (computer && boardUndoTarget(board.moves, seat) >= 0) this.cancelBoardAi();
+    if (computer && boardUndoTarget(board.moves, seat) >= 0) this.boardAi.cancel();
     const result = this.engine.command(seat, type, { action: immediate ? 'direct' : action }, { unlimitedUndo: computer !== null });
     if (!result.ok) {
-      if (computer) this.refreshBoardAi();
+      if (computer) this.boardAi.refresh();
       return this.fail(peer, id, result.message);
     }
     if (immediate || action === 'accept') {
-      if (computer) this.boardAiError = null;
+      if (computer) this.boardAi.clearError();
       this.invalidateAutomation();
       // The command success path refreshes automation before publishing the new snapshot.
     }
@@ -875,7 +779,7 @@ export class Room {
    * never receives a request id, so a replayed command cannot reach it twice.
    */
   private gameCommand(peer: Peer, type: GameCommandType, payload: Record<string, unknown>, id: string): boolean {
-    const computer = this.boardAiConfig, kind = this.engine.kind;
+    const computer = this.boardAi.config, kind = this.engine.kind;
     if (computer && isBoardAiGame(kind)) {
       if (type === 'chessDraw' || type === 'xiangqiDraw') return this.fail(peer, id, '人机对弈按棋规自动判和，不提供协议和棋');
       const adapter = BOARD_AI_ADAPTERS[kind];
@@ -1100,189 +1004,32 @@ export class Room {
     if (typeof seconds !== 'number' || !Number.isInteger(seconds) || seconds < 0 || seconds > 300) {
       return this.fail(peer, id, '倒计时秒数无效');
     }
-    this.turnLimitSeconds = seconds;
-    this.refreshTurnTimer();
+    this.automation.setTurnTimer(seconds);
     return true;
   }
 
-  // ---------------------------------------------------------------- board clock
+  // ---------------------------------------------------------------- board clock, AI and analysis
 
   private configureBoardClock(peer: Peer, choice: unknown, id: string): boolean {
     if (!this.engine.flag) return this.fail(peer, id, '当前游戏不支持棋钟');
     if (!this.isHost(peer)) return this.fail(peer, id, '只有房主可以设置棋钟');
     if (this.phase !== 'lobby') return this.fail(peer, id, '只能在准备阶段设置棋钟');
-    const preset = boardClockOptions(this.engine.kind).find(option => option === choice);
-    if (!preset) return this.fail(peer, id, '棋钟选项无效');
-    if (preset === this.boardClockPreset) return true;
-    this.boardClockPreset = preset;
-    this.resetBoardClock();
-    for (const player of this.players) if (player && !player.isBot) player.ready = false;
+    const result = this.boardClock.configure(choice);
+    if (!result.ok) return this.fail(peer, id, result.message);
+    if (result.changed) {
+      for (const player of this.players) if (player && !player.isBot) player.ready = false;
+    }
     return true;
   }
-
-  private resetBoardClock(): void {
-    this.stopBoardClock(this.boardNow());
-    this.boardClockTimes = [initialBoardClockTime(this.boardClockPreset), initialBoardClockTime(this.boardClockPreset)];
-  }
-
-  private boardClockTime(side: BoardClockSide, at: number): BoardClockTime {
-    const run = this.boardClockRun;
-    const time = this.boardClockTimes[side];
-    return run?.side === side
-      ? spendBoardClock(time, at - run.startedAt, BOARD_CLOCK_PRESETS[this.boardClockPreset].periodMs)
-      : { ...time };
-  }
-
-  private boardClockView(): BoardClockView {
-    const at = this.boardNow();
-    const time = (side: BoardClockSide) => this.boardClockPreset === 'off' || this.boardAiConfig?.side === side
-      ? null : this.boardClockTime(side, at);
-    return { preset: this.boardClockPreset, times: [time(0), time(1)], running: this.boardClockRun?.side ?? null };
-  }
-
-  private stopBoardClock(at: number): void {
-    const run = this.boardClockRun;
-    if (!run) return;
-    this.boardClockTimes[run.side] = this.boardClockTime(run.side, at);
-    this.boardClockRun = null;
-    if (this.boardClockTimer !== null) clearTimeout(this.boardClockTimer);
-    this.boardClockTimer = null;
-  }
-
-  private completeBoardClockTurn(at: number): void {
-    const side = this.boardClockRun?.side;
-    if (side === undefined) return;
-    const preset = BOARD_CLOCK_PRESETS[this.boardClockPreset];
-    this.stopBoardClock(at);
-    const time = this.boardClockTimes[side];
-    time.mainMs += preset.incrementMs;
-    if (time.periodsLeft > 0) time.periodRemainingMs = preset.periodMs;
-  }
-
-  private refreshBoardClock(at = this.boardNow()): void {
-    if (this.boardClockPreset === 'off') return;
-    // A shared tablet's two local sides aren't in the phone roster checked by paused().
-    const turn = this.phase === 'playing' && this.hostConnected && !this.paused() ? this.engine.view(null).turn : null;
-    const side = (turn === 0 || turn === 1) && turn !== this.boardAiConfig?.side ? turn : null;
-    if (side === (this.boardClockRun?.side ?? null)) return;
-    this.stopBoardClock(at);
-    if (side === null) return;
-    this.boardClockRun = { side, startedAt: this.boardNow() };
-    this.armBoardClock();
-  }
-
-  private armBoardClock(): void {
-    const run = this.boardClockRun;
-    if (!run) return;
-    const now = this.boardNow();
-    const remaining = boardClockBudget(this.boardClockTime(run.side, now), BOARD_CLOCK_PRESETS[this.boardClockPreset].periodMs);
-    this.boardClockTimer = setTimeout(() => {
-      if (this.boardClockRun !== run) return;
-      this.boardClockTimer = null;
-      if (!this.expireBoardClock(this.boardNow())) {
-        this.armBoardClock();
-        return;
-      }
-      this.version += 1;
-      this.broadcast();
-    }, Math.max(1, Math.ceil(remaining)));
-    this.boardClockTimer.unref();
-  }
-
-  /** Both the deadline callback and the command path settle against the same monotonic clock. */
-  private expireBoardClock(at: number): boolean {
-    const run = this.boardClockRun;
-    if (!run) return false;
-    const remaining = this.boardClockTime(run.side, at);
-    if (remaining.mainMs > 0 || remaining.periodsLeft > 0) return false;
-    this.stopBoardClock(at);
-    if (!this.engine.flag?.(run.side).ok) return false;
-    this.invalidateAutomation();
-    return true;
-  }
-
-  // ---------------------------------------------------------------- finished-board analysis
 
   private analyzeBoard(peer: Peer, action: unknown, id: string): boolean {
     const view = this.engine.view(null);
     if (!isAnalyzableView(view)) return this.fail(peer, id, '当前游戏不支持复盘分析');
     if (view.phase !== 'finished') return this.fail(peer, id, '对局结束后才能分析本局');
     if (!this.playerFor(peer) && !(this.sharedChess && this.isHost(peer))) return this.fail(peer, id, '只有入座玩家或同屏主机可以分析');
-    const record = analysisRecord(view);
-    if (action === 'cancel') {
-      if (this.pendingBoardAnalysis?.roundId !== record.roundId) return this.fail(peer, id, '当前没有正在运行的分析');
-      this.cancelBoardAnalysis();
-      return true;
-    }
-    if (action !== 'start') return this.fail(peer, id, '分析操作无效');
-    if (this.pendingBoardAnalysis) return this.fail(peer, id, '本局正在分析');
-    if (activeBoardAnalysis) {
-      const message = activeBoardAnalysis.room === this
-        ? '上一次分析正在停止，请稍后再试'
-        : '服务器正在分析其他对局，请稍后再试';
-      return this.fail(peer, id, message);
-    }
-    const availability = this.analysisPolicy.availability(view.game);
-    if (!availability.available) return this.fail(peer, id, availability.message ?? '棋类引擎不可用');
-
-    const pending: PendingBoardAnalysis = {
-      room: this, roundId: record.roundId, controller: new AbortController(), positions: [], lastPublishedAt: this.boardNow(),
-    };
-    this.pendingBoardAnalysis = activeBoardAnalysis = pending;
-    this.boardAnalysis = this.analysisState(view, 'running');
-    void this.runBoardAnalysis(pending, view);
-    return true;
+    const result = this.boardAi.analyze(view, action);
+    return result.ok || this.fail(peer, id, result.message);
   }
-
-  private analysisState(view: AnalyzableView, status: BoardAnalysisResult['status'],
-    positions: AnalysisPosition[] = [], error: string | null = null): BoardAnalysisResult {
-    const { roundId, moves } = analysisRecord(view);
-    return { roundId, status, total: moves.length + 1, completed: positions.length, positions: [...positions], error };
-  }
-
-  private cancelBoardAnalysis(): void {
-    const pending = this.pendingBoardAnalysis;
-    this.pendingBoardAnalysis = null;
-    this.boardAnalysis = null;
-    pending?.controller.abort();
-  }
-
-  private analysisCurrent(pending: PendingBoardAnalysis): boolean {
-    if (this.pendingBoardAnalysis !== pending || pending.controller.signal.aborted) return false;
-    const view = this.engine.view(null);
-    if (view.phase === 'finished' && isAnalyzableView(view) && analysisRecord(view).roundId === pending.roundId) return true;
-    this.cancelBoardAnalysis();
-    return false;
-  }
-
-  private async runBoardAnalysis(pending: PendingBoardAnalysis, view: AnalyzableView): Promise<void> {
-    const publish = (status: BoardAnalysisResult['status'], error: string | null = null) => {
-      this.boardAnalysis = this.analysisState(view, status, pending.positions, error);
-      this.version += 1;
-      this.broadcast();
-    };
-    try {
-      // Let the command publish its acknowledgment and initial state before progress callbacks.
-      await Promise.resolve();
-      if (!this.analysisCurrent(pending)) return;
-      await this.analysisPolicy.analyze(view, pending.controller.signal, position => {
-        if (!this.analysisCurrent(pending)) return;
-        pending.positions.push(position);
-        const now = this.boardNow();
-        if (now - pending.lastPublishedAt < ANALYSIS_PROGRESS_MS) return;
-        pending.lastPublishedAt = now;
-        publish('running');
-      });
-      if (this.analysisCurrent(pending)) publish('done');
-    } catch (error) {
-      if (this.analysisCurrent(pending)) publish('failed', error instanceof Error ? error.message : '棋类引擎异常');
-    } finally {
-      if (this.pendingBoardAnalysis === pending) this.pendingBoardAnalysis = null;
-      if (activeBoardAnalysis === pending) activeBoardAnalysis = null;
-    }
-  }
-
-  // ---------------------------------------------------------------- bots and 托管
 
   /** One computer opponent, configured only by the live host before a round starts. */
   private configureBoardAi(peer: Peer, payload: Record<string, unknown>, id: string): boolean {
@@ -1291,84 +1038,17 @@ export class Room {
     if (!this.isHost(peer)) return this.fail(peer, id, '只有房主可以设置人机对弈');
     if (this.phase !== 'lobby') return this.fail(peer, id, '请在开局前设置电脑和难度');
     if (typeof payload.enabled !== 'boolean') return this.fail(peer, id, '人机对弈参数无效');
-    if (!payload.enabled) {
-      if (this.boardAiConfig && !this.sharedChess && this.players[this.boardAiConfig.side]?.isBot) this.players[this.boardAiConfig.side] = null;
-      this.boardAiConfig = null; this.boardAiError = null; this.invalidateAutomation();
-      return true;
-    }
-    const side = payload.side, difficulty = payload.difficulty;
-    if ((side !== 0 && side !== 1) || !isBoardAiDifficulty(difficulty)) return this.fail(peer, id, '请选择电脑执子和有效难度');
-    const status = this.boardPolicy.availability(kind, difficulty);
-    if (!status.available) return this.fail(peer, id, status.message ?? '这个难度的电脑暂不可用');
-    if (!this.sharedChess) {
-      const occupant = this.players[side];
-      if (occupant && !occupant.isBot) return this.fail(peer, id, '该位置已有真人，不能替换成电脑');
-      if (this.boardAiConfig && this.boardAiConfig.side !== side && this.players[this.boardAiConfig.side]?.isBot) this.players[this.boardAiConfig.side] = null;
-      const bot = this.newBot(side, undefined, 'strong');
-      delete bot.botStrength; bot.name = `电脑·${boardAiLabel(difficulty)}`;
-      this.players[side] = bot;
-      this.cancelPendingSeat(side, '该座位已设为电脑，请选择其他房间');
-    }
-    this.boardAiConfig = { side, difficulty }; this.boardAiError = null; this.invalidateAutomation();
-    return true;
+    const result = this.boardAi.configure(kind, payload);
+    return result.ok || this.fail(peer, id, result.message);
   }
 
-  private cancelBoardAi(): void {
-    const pending = this.pendingBoardAi;
-    this.pendingBoardAi = null;
-    if (!pending) return;
-    clearTimeout(pending.timer); clearTimeout(pending.guard); pending.controller.abort();
-  }
-
-  private boardDecisionCurrent(pending: PendingBoardAi, view: GameView): boolean {
-    if (this.pendingBoardAi !== pending || pending.epoch !== this.automationEpoch || !this.hostConnected || this.paused()) return false;
-    if (this.boardAiConfig?.side !== pending.side || this.boardAiConfig.difficulty !== pending.difficulty || this.boardAiError) return false;
-    if (view.phase !== 'playing' || view.turn !== pending.side) return false;
-    const board = boardAiContext(view);
-    return board?.roundId === pending.roundId && board.ply === pending.ply;
-  }
-
-  private refreshBoardAi(): void {
-    const config = this.boardAiConfig;
-    if (!config || this.boardAiError || !this.hostConnected || this.paused()) { this.cancelBoardAi(); return; }
-    const view = this.engine.view(null), board = boardAiContext(view);
-    if (!board || view.phase !== 'playing' || view.turn !== config.side) { this.cancelBoardAi(); return; }
-    if (this.pendingBoardAi && this.boardDecisionCurrent(this.pendingBoardAi, view)) return;
-    this.cancelBoardAi();
-    const pending: PendingBoardAi = {
-      controller: new AbortController(),
-      roundId: board.roundId, ply: board.ply, side: config.side, epoch: this.automationEpoch, difficulty: config.difficulty,
-    };
-    this.pendingBoardAi = pending;
-    pending.timer = setTimeout(() => void this.runBoardAi(pending), board.delayMs); pending.timer.unref();
-    // Includes queue time: a busy or hung engine never leaves the UI thinking forever.
-    pending.guard = setTimeout(() => { if (this.pendingBoardAi === pending) this.failBoardAi('电脑响应超时，请重试'); }, 15000); pending.guard.unref();
-  }
-
-  private async runBoardAi(pending: PendingBoardAi): Promise<void> {
-    const view = this.engine.view(null), board = boardAiContext(view);
-    if (!board || !this.boardDecisionCurrent(pending, view)) { if (this.pendingBoardAi === pending) this.cancelBoardAi(); return; }
-    try {
-      const move = await this.boardPolicy.chooseMove(board.position(), pending.difficulty, pending.controller.signal);
-      if (!this.boardDecisionCurrent(pending, this.engine.view(null))) return;
-      const { type, payload } = board.command(move);
-      const result = this.engine.command(pending.side, type, payload);
-      if (!result.ok) { this.failBoardAi(`电脑返回的走法无效：${result.message}`); return; }
-      this.cancelBoardAi(); this.version++; this.refreshBoardClock(); this.refreshAutomation(); this.refreshTurnTimer(); this.broadcast();
-    } catch (error) {
-      if (this.pendingBoardAi === pending) this.failBoardAi(error instanceof Error ? error.message : '电脑行棋失败');
-    }
-  }
-
-  private failBoardAi(message: string): void {
-    this.cancelBoardAi(); this.boardAiError = message; this.version++; this.broadcast();
-  }
+  // ---------------------------------------------------------------- bots and 托管
 
   /** Host adds a robot to an empty, already-placed seat in the lobby (either game). */
   private addBot(peer: Peer, payload: Record<string, unknown>, id: string): boolean {
     if (this.definition.category === 'board') return this.fail(peer, id, isBoardAiGame(this.engine.kind) ? '请在棋类准备页设置人机对弈' : this.engine.kind === 'junqi' ? '军棋仅支持真人联机' : '本游戏仅支持真人对弈');
     if (!this.isHost(peer)) return this.fail(peer, id, '只有房主可以添加机器人');
-    const status = this.automationState();
+    const status = this.automation.state();
     if (!status.available) return this.fail(peer, id, status.message ?? '机器人服务暂不可用');
     if (this.engine.phase !== 'lobby') return this.fail(peer, id, '只能在准备阶段添加机器人');
     const seatId = payload.seatId;
@@ -1415,11 +1095,11 @@ export class Room {
     if (!payload.enabled) {
       // Cancelling is always possible, even after a runtime failure.
       player.autoPlay = false;
-      this.automationFailure = null;
+      this.automation.clearFailure();
       this.invalidateAutomation();
       return true;
     }
-    const status = this.automationState();
+    const status = this.automation.state();
     if (!status.available) return this.fail(peer, id, status.message ?? '托管服务暂不可用');
     if (this.engine.kind === 'guandan') {
       player.botAgent = 'danzero_v1t';
@@ -1462,7 +1142,7 @@ export class Room {
     if (count === previous) return true;
     const occupied = this.players.slice(count).filter((player): player is Player => player !== null);
     if (occupied.length) {
-      const seats = occupied.map(player => `${player.seatId + 1} 号座`).join('、');
+      const seats = occupied.map((player) => `${player.seatId + 1} 号座`).join('、');
       return this.fail(peer, id, `请先让 ${seats} 的玩家离座`);
     }
     const result = this.engine.setSeatCount(count);
@@ -1608,9 +1288,9 @@ export class Room {
     this.players = Array.from({ length: size }, (_, seat) => this.players[seat] ?? null);
     for (const player of this.players) if (player) player.ready = this.isManaged(player);
     this.positions = (size === 4 ? [
-      { x: .5, y: .88, angle: 0 }, { x: .12, y: .5, angle: 90 },
-      { x: .5, y: .12, angle: 180 }, { x: .88, y: .5, angle: -90 },
-    ] : TWO_SEATS).map(p => ({ ...p }));
+      { x: 0.5, y: 0.88, angle: 0 }, { x: 0.12, y: 0.5, angle: 90 },
+      { x: 0.5, y: 0.12, angle: 180 }, { x: 0.88, y: 0.5, angle: -90 },
+    ] : TWO_SEATS).map((p) => ({ ...p }));
     return true;
   }
 
@@ -1623,11 +1303,11 @@ export class Room {
       // 托管 survives a new deal, and managed seats are ready for it again.
       player.ready = this.isManaged(player);
     }
-    this.automationFailure = null;
-    this.boardAiError = null;
+    this.automation.clearFailure();
+    this.boardAi.clearError();
     this.invalidateAutomation();
-    this.resetBoardClock();
-    this.cancelBoardAnalysis();
+    this.boardClock.reset();
+    this.boardAi.cancelAnalysis();
     this.seenActions.clear();
     this.seenOrder = [];
     return true;
@@ -1655,14 +1335,7 @@ export class Room {
     const self = this.playerFor(peer);
     const view = this.engine.view(self ? self.seatId : null);
     const kind = view.game;
-    let boardAnalysis: RoomSnapshotFields['boardAnalysis'];
-    if (isAnalyzableView(view)) {
-      const { roundId } = analysisRecord(view);
-      if (this.boardAnalysis && this.boardAnalysis.roundId !== roundId) this.cancelBoardAnalysis();
-      const availability = this.analysisPolicy.availability(view.game);
-      boardAnalysis = { ...(this.boardAnalysis ?? this.analysisState(view, 'idle')),
-        available: availability.available, unavailableReason: availability.message };
-    }
+    const boardAnalysis = isAnalyzableView(view) ? this.boardAi.analysisSnapshot(view) : undefined;
     const base: RoomSnapshotFields = {
       code: this.code,
       roomMode: this.roomMode,
@@ -1678,20 +1351,14 @@ export class Room {
       isHost: this.isHost(peer),
       hostSeatId: this.roomMode === 'phone' ? this.hostSeatId : null,
       hostConnected: this.hostConnected,
-      turnLimitSeconds: this.turnLimitSeconds,
-      turnRemainingMs: this.turnTimerDeadline === null
-        ? null
-        : Math.max(0, this.turnTimerDeadline - Date.now()),
-      turnSeatId: this.turnTimerSeat,
-      ...(this.engine.flag ? { boardClock: this.boardClockView() } : {}),
+      turnLimitSeconds: this.automation.turnLimitSeconds,
+      turnRemainingMs: this.automation.turnRemainingMs,
+      turnSeatId: this.automation.turnTimerSeat,
+      ...(this.engine.flag ? { boardClock: this.boardClock.view() } : {}),
       ...(boardAnalysis ? { boardAnalysis } : {}),
       seatRequests: this.isHost(peer) ? this.pendingRequests() : [],
-      automation: this.automationState(),
-      ...(isBoardAiGame(kind) ? { boardAi: {
-        config: this.boardAiConfig ? { ...this.boardAiConfig } : null,
-        levels: BOARD_AI_DIFFICULTIES.map(item => ({ ...item, ...this.boardPolicy.availability(kind, item.id) })),
-        thinking: this.pendingBoardAi !== null, error: this.boardAiError,
-      } } : {}),
+      automation: this.automation.state(),
+      ...(isBoardAiGame(kind) ? { boardAi: this.boardAi.view(kind) } : {}),
       message: this.messageFor(peer),
       version: this.version,
       ...(this.dealPresentation && view.phase !== 'lobby' ? {
@@ -1708,16 +1375,24 @@ export class Room {
   }
 
   private seatList(): Seat[] {
+    const aiConfig = this.boardAi.config;
     if (this.sharedChess) return this.positions.map((position, id) => ({
-      id, name: this.boardAiConfig?.side === id ? `电脑·${boardAiLabel(this.boardAiConfig.difficulty)}` : isBlackFirstGame(this.engine.kind) ? stoneSideName(id) : id === 0 ? this.engine.kind === 'chess' ? '白方' : '红方' : '黑方', connected: this.hostConnected, ready: true,
-      count: 0, passed: false, isBot: this.boardAiConfig?.side === id, autoPlay: this.boardAiConfig?.side === id, ...position,
+      id,
+      name: aiConfig?.side === id ? `电脑·${boardAiLabel(aiConfig.difficulty)}` : isBlackFirstGame(this.engine.kind) ? stoneSideName(id) : id === 0 ? this.engine.kind === 'chess' ? '白方' : '红方' : '黑方',
+      connected: this.hostConnected,
+      ready: true,
+      count: 0,
+      passed: false,
+      isBot: aiConfig?.side === id,
+      autoPlay: aiConfig?.side === id,
+      ...position,
     }));
     return this.positions.map((position, seat) => {
       const player = this.players[seat] ?? null;
       return {
         id: seat,
         name: player?.name ?? null,
-        connected: this.boardAiConfig?.side === seat && player?.isBot ? true : player?.connected ?? false,
+        connected: aiConfig?.side === seat && player?.isBot ? true : player?.connected ?? false,
         ready: player?.ready ?? false,
         count: this.engine.handOf(seat).length,
         passed: this.engine.passedAt(seat),
@@ -1745,10 +1420,10 @@ export class Room {
   }
 
   private messageFor(peer: Peer): string {
-    if (this.boardAiConfig && this.phase === 'playing') {
-      if (this.boardAiError) return `电脑行棋已暂停：${this.boardAiError}`;
+    if (this.boardAi.config && this.phase === 'playing') {
+      if (this.boardAi.error) return `电脑行棋已暂停：${this.boardAi.error}`;
       if (!this.hostConnected || this.paused()) return '等待玩家重连后继续';
-      if (this.pendingBoardAi) return '电脑正在思考，请稍候';
+      if (this.boardAi.thinking) return '电脑正在思考，请稍候';
     }
     if (this.engine.phase === 'lobby') {
       if (this.sharedChess) return '两人共用这块平板，直接开始对弈';
@@ -1763,7 +1438,7 @@ export class Room {
     return this.engine.statusText(self ? self.seatId : null, (seat) => this.sharedChess ? isBlackFirstGame(this.engine.kind) ? stoneSideName(seat) : seat === 0 ? this.engine.kind === 'chess' ? '白方' : '红方' : '黑方' : this.players[seat]?.name ?? `玩家${seat + 1}`);
   }
 
-  // ---------------------------------------------------------------- identity helpers
+  // ---------------------------------------------------------------- identity & automation coordination
 
   /**
    * True while a seat the engine still needs is offline: game commands wait for the reconnect. A
@@ -1807,564 +1482,24 @@ export class Room {
     return peer.room === this && (this.isHost(peer) || this.playerFor(peer) !== null || this.spectatorFor(peer) !== null);
   }
 
-  // ---------------------------------------------------------------- automation
-
   /** A seat Room plays by itself: a host-added bot, or a human who opted into 托管. */
   private isManaged(player: Player): boolean {
     return player.isBot || player.autoPlay;
   }
 
-  /** Public automation status; the honest reason whenever this room cannot use bots. */
-  private automationState(): RoomAutomation {
-    if (this.automationFailure !== null) return { available: false, message: this.automationFailure };
-    if (this.definition.category === 'board') return { available: false, message: isBoardAiGame(this.engine.kind) ? '请在棋类准备页设置人机对弈' : this.engine.kind === 'junqi' ? '军棋仅支持真人联机' : '本游戏仅支持真人对弈' };
-    const policy = this.engine.kind === 'doudizhu' ? this.policy
-      : this.engine.kind === 'guandan' ? this.guandanPolicy : null;
-    if (policy) {
-      const { available, message } = policy.availability();
-      return { available, message };
-    }
-    return this.engine.botAction
-      ? { available: true, message: null }
-      : { available: false, message: '本游戏暂不支持托管和电脑玩家' };
-  }
-
-  /** Drop the pending decision, aborting an in-flight inference and its guard timers. */
-  private cancelAutomation(): void {
-    const pending = this.pendingDecision;
-    if (!pending) return;
-    this.pendingDecision = null;
-    clearTimeout(pending.timer);
-    clearTimeout(pending.guard);
-    pending.controller?.abort();
-  }
-
   /** Discard pending work because the state that authorised it changed. */
   private invalidateAutomation(): void {
-    this.automationEpoch += 1;
-    this.cancelAutomation();
-    this.cancelBoardAi();
+    this.automation.invalidate();
+    this.boardAi.cancel();
   }
 
   /** Re-arm after any change: cancel while the room is paused or unavailable, else look for a turn. */
   private refreshAutomation(): void {
-    if (isBoardAiGame(this.engine.kind)) { this.refreshBoardAi(); return; }
-    if (this.paused() || this.automationState().available === false) {
-      this.cancelAutomation();
-      return;
-    }
-    this.scheduleAutomation();
+    if (isBoardAiGame(this.engine.kind)) { this.boardAi.refresh(); return; }
+    this.automation.refresh();
   }
 
-  // ---------------------------------------------------------------- turn clock
-  //
-  // The room owns the deadline; engines only supply one legal fallback. A managed seat is omitted
-  // because automation already drives it, and a disconnected required seat pauses the whole room,
-  // so reconnect gets a fresh clock rather than losing time to an offline screen.
-
-  /** The human decision that should be timed right now, or null. */
-  private turnTimerTarget(): TurnTimerTarget | null {
-    if (this.definition.category === 'board') return null;
-    if (this.turnLimitSeconds <= 0 || this.paused()) return null;
-    const view = this.engine.view(null);
-    if (view.game === 'doudizhu') {
-      if (view.phase !== 'bidding' && view.phase !== 'playing') return null;
-      const seatId = view.turn;
-      if (seatId === null) return null;
-      const player = this.players[seatId];
-      if (!player || this.isManaged(player) || !player.connected) return null;
-      return {
-        seatId,
-        kind: view.phase === 'bidding' ? 'bid' : 'play',
-        token: player.token,
-        eligibleSignature: '',
-      };
-    }
-    if (view.game === 'guandan' && view.phase === 'tribute') {
-      // Guandan can owe two human picks at once. The first pending seat is timed, then the next.
-      for (let seat = 0; seat < this.seatCount; seat += 1) {
-        const player = this.players[seat];
-        if (!player || this.isManaged(player) || !player.connected) continue;
-        const scope = this.engine.view(seat);
-        if (scope.game !== 'guandan' || scope.privateAction === null) continue;
-        if (scope.privateAction.committed !== null) continue;
-        return {
-          seatId: seat,
-          kind: scope.privateAction.kind,
-          token: player.token,
-          eligibleSignature: scope.privateAction.eligibleIds.join(','),
-        };
-      }
-      return null;
-    }
-    // Ordinary card turns use the public turn. expireTurn asks the engine for its own fallback.
-    if (view.phase !== 'playing' || view.turn === null) return null;
-    const player = this.players[view.turn];
-    if (!player || this.isManaged(player) || !player.connected) return null;
-    return { seatId: view.turn, kind: 'play', token: player.token, eligibleSignature: '' };
-  }
-
-  /**
-   * Identity of the current decision. Refresh keeps a running clock when this is unchanged, so a
-   * rename or another player's non-turn action cannot be used to reset the countdown.
-   */
-  private turnTimerKey(target: TurnTimerTarget): string {
-    const view = this.engine.view(null);
-    return [
-      this.turnLimitSeconds,
-      this.dealPresentation?.id ?? 0,
-      target.seatId,
-      target.kind,
-      target.token,
-      target.eligibleSignature,
-      view.phase,
-      view.turn,
-      view.tablePlays.length,
-      view.trickStartIndex,
-      this.engine.handOf(target.seatId).map((card) => card.id).join(','),
-    ].join('|');
-  }
-
-  /** Re-evaluate the clock after any state change; keep an unchanged running deadline intact. */
-  private refreshTurnTimer(): void {
-    const target = this.turnTimerTarget();
-    const signature = target === null ? null : this.turnTimerKey(target);
-    if (signature !== null && signature === this.turnTimerSignature && this.turnTimer !== null) return;
-    this.clearTurnTimer();
-    if (target === null || signature === null) return;
-
-    // The visible deal comes first; the player should get the full limit after the cards settle.
-    const presentation = this.dealPresentation;
-    const dealWait = presentation
-      ? Math.max(0, presentation.startedAt + dealDuration(presentation.seatCount, presentation.cardsPerSeat) - Date.now())
-      : 0;
-    const delay = dealWait + this.turnLimitSeconds * 1000;
-    const epoch = ++this.turnTimerEpoch;
-    this.turnTimerSeat = target.seatId;
-    this.turnTimerDeadline = Date.now() + delay;
-    this.turnTimerSignature = signature;
-    this.turnTimer = setTimeout(() => {
-      this.turnTimer = null;
-      this.expireTurn(epoch, target.seatId);
-    }, delay);
-    this.turnTimer.unref();
-  }
-
-  private clearTurnTimer(): void {
-    this.turnTimerEpoch += 1;
-    if (this.turnTimer !== null) clearTimeout(this.turnTimer);
-    this.turnTimer = null;
-    this.turnTimerDeadline = null;
-    this.turnTimerSeat = null;
-    this.turnTimerSignature = null;
-  }
-
-  /** One legal fallback from the engine, committed exactly like any other game command. */
-  private expireTurn(epoch: number, seatId: number): void {
-    if (epoch !== this.turnTimerEpoch || this.turnTimerSeat !== seatId) return;
-    const target = this.turnTimerTarget();
-    if (target === null || target.seatId !== seatId) {
-      this.refreshTurnTimer();
-      return;
-    }
-    const action = this.engine.timeoutAction(seatId);
-    if (action !== null) {
-      const result = this.engine.command(seatId, action.type, action.payload);
-      if (result.ok) this.recordCommand(seatId, action.type, action.payload);
-    }
-    // Publish the next deadline even when the engine returned no action (for example the seat
-    // changed at the same instant), otherwise every client would sit at zero.
-    this.version += 1;
-    this.refreshAutomation();
-    this.refreshTurnTimer();
-    this.broadcast();
-  }
-
-  /** True while a fresh decision may still be committed; identity, generation and public state. */
-  private decisionIsCurrent(decision: PendingDecision): boolean {
-    if (this.pendingDecision !== decision) return false;
-    if (decision.generation !== this.automationEpoch) return false;
-    const player = this.players[decision.seatId];
-    if (!player || !this.isManaged(player) || player.token !== decision.token) return false;
-    if (this.paused()) return false;
-    const view = this.engine.view(null);
-    if (this.definition.category === 'board') return false;
-    if (view.game === 'guandan') {
-      if (view.phase !== decision.phase) return false;
-      if (view.phase === 'tribute') {
-        if (decision.tributeKind === undefined) return false;
-        const scope = this.engine.view(decision.seatId);
-        if (scope.game !== 'guandan' || scope.privateAction === null) return false;
-        const action = scope.privateAction;
-        if (action.kind !== decision.tributeKind || action.committed !== null) return false;
-        return action.eligibleIds.join(',') === decision.eligibleSignature;
-      }
-      if (view.turn !== decision.seatId) return false;
-      if (view.tablePlays.length !== decision.historyLength) return false;
-      if (view.trickStartIndex !== decision.trickStartIndex) return false;
-      return this.engine.handOf(decision.seatId).map((card) => card.id).join(',') === decision.handSignature;
-    }
-    if (view.phase !== decision.phase || view.turn !== decision.seatId) return false;
-    if (view.tablePlays.length !== decision.historyLength) return false;
-    if (view.trickStartIndex !== decision.trickStartIndex) return false;
-    return this.engine.handOf(decision.seatId).map((card) => card.id).join(',') === decision.handSignature;
-  }
-
-  /** Schedule at most one automatic action, spaced by the visible action cadence. */
-  private scheduleAutomation(): void {
-    if (this.pendingDecision !== null) return;
-    if (this.paused()) return;
-    if (this.automationState().available === false) return;
-    const view = this.engine.view(null);
-    if (this.definition.category === 'board') return;
-    if (view.game === 'guandan') {
-      this.scheduleGuandanTurn(view);
-      return;
-    }
-    if (view.phase !== 'playing' && !(view.game === 'doudizhu' && view.phase === 'bidding')) return;
-    const turn = view.turn;
-    if (turn === null) return;
-    const player = this.players[turn];
-    if (!player || !this.isManaged(player)) return;
-    this.armDecision({
-      seatId: turn,
-      generation: this.automationEpoch,
-      phase: view.phase,
-      turn,
-      version: this.version,
-      historyLength: view.tablePlays.length,
-      trickStartIndex: view.trickStartIndex,
-      handSignature: this.engine.handOf(turn).map((card) => card.id).join(','),
-      token: player.token,
-      timer: undefined,
-      guard: undefined,
-      controller: null,
-    });
-  }
-
-  /** Guandan: one play/pass decision in `playing`, or the next owed exchange pick in `tribute`. */
-  private scheduleGuandanTurn(view: GuandanGameFields): void {
-    let seatId: number | null = null;
-    let tributeKind: 'tribute' | 'return' | undefined;
-    let eligibleSignature: string | undefined;
-    if (view.phase === 'tribute') {
-      for (let seat = 0; seat < this.seatCount; seat += 1) {
-        const player = this.players[seat];
-        if (!player || !this.isManaged(player)) continue;
-        const scope = this.engine.view(seat);
-        if (scope.game !== 'guandan' || scope.privateAction === null) continue;
-        if (scope.privateAction.committed !== null) continue;
-        seatId = seat;
-        tributeKind = scope.privateAction.kind;
-        eligibleSignature = scope.privateAction.eligibleIds.join(',');
-        break;
-      }
-      if (seatId === null) return;
-    } else if (view.phase === 'playing') {
-      seatId = view.turn;
-      if (seatId === null) return;
-    } else {
-      return;
-    }
-    const player = this.players[seatId];
-    if (!player || !this.isManaged(player)) return;
-    this.armDecision({
-      seatId,
-      generation: this.automationEpoch,
-      phase: view.phase,
-      turn: view.turn,
-      version: this.version,
-      historyLength: view.tablePlays.length,
-      trickStartIndex: view.trickStartIndex,
-      handSignature: this.engine.handOf(seatId).map((card) => card.id).join(','),
-      token: player.token,
-      timer: undefined,
-      guard: undefined,
-      controller: null,
-      ...(tributeKind !== undefined ? { tributeKind, eligibleSignature } : {}),
-    });
-  }
-
-  /** Publish one scheduled decision and arm its visible delay. */
-  private armDecision(decision: PendingDecision): void {
-    this.pendingDecision = decision;
-    const presentation = this.dealPresentation;
-    const dealWait = presentation ? presentation.startedAt + dealDuration(presentation.seatCount, presentation.cardsPerSeat) - Date.now() : 0;
-    const interval = this.engine.kind === 'guandan' ? GUANDAN_AUTOMATION_INTERVAL_MS : AUTOMATION_INTERVAL_MS;
-    const delay = Math.max(dealWait, Math.min(Math.max(interval, this.nextAutomationAt - Date.now()), interval * 5));
-    decision.timer = setTimeout(() => {
-      decision.timer = undefined;
-      void this.runAutomation(decision);
-    }, delay);
-    decision.timer.unref();
-  }
-
-  /** Run one automatic action: local rule bidding, or one runtime inference for card play. */
-  private async runAutomation(decision: PendingDecision): Promise<void> {
-    if (!this.decisionIsCurrent(decision) || decision.generation !== this.automationEpoch) {
-      if (this.pendingDecision === decision) this.cancelAutomation();
-      return;
-    }
-    const view = this.engine.view(null);
-    if (this.definition.category === 'board') return;
-    if (view.game === 'guandan') {
-      if (view.phase !== decision.phase) {
-        this.cancelAutomation();
-        return;
-      }
-      if (view.phase === 'tribute') {
-        // Deterministic local picks: DanLM covers accepted plays, not the tribute exchange.
-        this.applyGuandanTribute(decision);
-        return;
-      }
-      if (view.phase !== 'playing') {
-        this.cancelAutomation();
-        return;
-      }
-      await this.runGuandanPlay(decision, view);
-      return;
-    }
-    if (view.game !== 'doudizhu') {
-      this.runEngineBot(decision);
-      return;
-    }
-    if (view.phase !== decision.phase) {
-      this.cancelAutomation();
-      return;
-    }
-    if (view.phase === 'bidding') {
-      // DouZero ships no bidding net: this is a clearly named deterministic local rule policy.
-      this.applyAutomation(decision.seatId, 'bid', { value: this.localBid(decision.seatId, view.bid) });
-      return;
-    }
-    const controller = new AbortController();
-    decision.controller = controller;
-    decision.guard = setTimeout(() => {
-      decision.guard = undefined;
-      controller.abort();
-      if (this.pendingDecision === decision) {
-        this.failAutomation('机器人推理超时，已停止自动出牌');
-      }
-    }, AUTOMATION_TIMEOUT_MS);
-    decision.guard.unref();
-    let move: string[];
-    try {
-      move = await this.policy.chooseMove(
-        this.runtimeState(decision.seatId, view),
-        controller.signal,
-        this.players[decision.seatId]?.botStrength ?? 'strong',
-      );
-    } catch {
-      clearTimeout(decision.guard);
-      decision.guard = undefined;
-      if (this.pendingDecision === decision) this.failAutomation('机器人推理失败，已停止自动出牌');
-      return;
-    }
-    clearTimeout(decision.guard);
-    decision.guard = undefined;
-    if (this.pendingDecision !== decision) return; // cancelled while the model was thinking
-    if (!this.decisionIsCurrent(decision)) {
-      this.cancelAutomation();
-      return;
-    }
-    this.applyAutomation(decision.seatId, move.length === 0 ? 'pass' : 'play', move.length === 0 ? {} : { cards: move });
-  }
-
-  /**
-   * One ready DanLM inference for the managed seat's play or pass. Failures park the seat
-   * honestly (the 托管 status explains why) instead of falling back to a weaker bot.
-   */
-  private async runGuandanPlay(decision: PendingDecision, view: GuandanGameFields): Promise<void> {
-    const controller = new AbortController();
-    decision.controller = controller;
-    decision.guard = setTimeout(() => {
-      decision.guard = undefined;
-      controller.abort();
-      if (this.pendingDecision === decision) {
-        this.failAutomation('机器人推理超时，已停止自动出牌');
-      }
-    }, AUTOMATION_TIMEOUT_MS);
-    decision.guard.unref();
-    let move: string[];
-    try {
-      move = await this.guandanPolicy.chooseTurn(this.guandanRuntimeState(decision.seatId, view), controller.signal);
-    } catch (error) {
-      clearTimeout(decision.guard);
-      decision.guard = undefined;
-      if (this.pendingDecision === decision) {
-        console.error(`[guandan] room ${this.code} seat ${decision.seatId}: inference failed`, error);
-        this.failAutomation('机器人推理失败，已停止自动出牌');
-      }
-      return;
-    }
-    clearTimeout(decision.guard);
-    decision.guard = undefined;
-    if (this.pendingDecision !== decision) return; // cancelled while the model was thinking
-    if (!this.decisionIsCurrent(decision)) {
-      this.cancelAutomation();
-      return;
-    }
-    if (move.length === 0) {
-      this.applyAutomation(decision.seatId, 'pass', {});
-      return;
-    }
-    this.applyAutomation(decision.seatId, 'play', { cards: move });
-  }
-
-  /** Deterministic local picks for 纳贡/还贡, mirroring the localBid rule precedent. */
-  private applyGuandanTribute(decision: PendingDecision): void {
-    if (decision.tributeKind === undefined) {
-      this.cancelAutomation();
-      return;
-    }
-    const scope = this.engine.view(decision.seatId);
-    const action = scope.game === 'guandan' ? scope.privateAction : null;
-    if (action === null || action.kind !== decision.tributeKind || action.committed !== null) {
-      this.cancelAutomation();
-      return;
-    }
-    const hand = this.engine.handOf(decision.seatId);
-    const faces = new Map(hand.map((card) => [card.id, card] as const));
-    const eligible = action.eligibleIds.flatMap((id) => {
-      const card = faces.get(id);
-      return card ? [card] : [];
-    });
-    if (eligible.length === 0) {
-      this.failAutomation('机器人无法交贡：没有可选的牌');
-      return;
-    }
-    let cardId = eligible[0]!.id;
-    if (action.kind === 'return') {
-      // Give back what helps the receiver least: a face they hold fewest of first, then the
-      // weakest strength (both engines keep hands strength-sorted, so ties stay deterministic).
-      const seed: GuandanGame | null = this.engine instanceof GuandanGame ? this.engine : null;
-      const mine = seed ? seed.exchange.pairs.find((pair) => pair.receiver === decision.seatId) : undefined;
-      const level = seed ? seed.playedLevel : 15;
-      const receiverFaces = new Map<number, number>();
-      if (mine) {
-        for (const card of this.engine.handOf(mine.giver)) {
-          receiverFaces.set(card.rank, (receiverFaces.get(card.rank) ?? 0) + 1);
-        }
-      }
-      const best = eligible
-        .map((card, index) => ({ card, index }))
-        .sort((a, b) =>
-          (receiverFaces.get(a.card.rank) ?? 0) - (receiverFaces.get(b.card.rank) ?? 0) ||
-          guandanRankStrength(a.card.rank, level) - guandanRankStrength(b.card.rank, level) ||
-          a.index - b.index,
-        )[0];
-      if (best) cardId = best.card.id;
-    }
-    this.applyAutomation(decision.seatId, action.kind === 'tribute' ? 'tribute' : 'returnTribute', { cardId });
-  }
-
-  /** Public deal facts for the runtime: the captured deal seed plus this deal's official rows. */
-  private guandanRuntimeState(seatId: number, view: GuandanGameFields): GuandanTurnInput {
-    if (!(this.engine instanceof GuandanGame) || this.engine.dealSeed === null) {
-      throw new Error('掼蛋机器人缺少本副重放上下文');
-    }
-    const seed = this.engine.dealSeed;
-    const player = this.players[seatId];
-    return {
-      agent: player?.botAgent ?? defaultGuandanAgent(),
-      level: seed.playedLevel,
-      teamLevels: [seed.teamLevels[0], seed.teamLevels[1]],
-      firstPlayer: seed.leader,
-      dealHands: seed.hands,
-      rows: this.engine.replayRows().slice(seed.playStart),
-      tribute: this.engine.exchange.pairs,
-      selfSeat: seatId,
-      hand: this.engine.handOf(seatId),
-      cursor: view.lastPlay,
-    };
-  }
-
-
-  private runEngineBot(decision: PendingDecision): void {
-    const { seatId } = decision;
-    const attempt = (choose: () => TimeoutAction | null): string | null => {
-      let action: TimeoutAction | null;
-      try {
-        action = choose();
-      } catch (error) {
-        return error instanceof Error ? error.message : '无法选择操作';
-      }
-      if (!this.decisionIsCurrent(decision)) return null;
-      if (!action) return '当前座位没有可执行操作';
-      const result = this.submitAutomation(seatId, action.type, action.payload);
-      return result.ok ? null : result.message;
-    };
-
-    if (attempt(() => this.engine.botAction?.(seatId) ?? null) === null || !this.decisionIsCurrent(decision)) return;
-    const fallbackFailure = attempt(() => this.engine.timeoutAction(seatId));
-    if (fallbackFailure !== null && this.decisionIsCurrent(decision)) {
-      this.failAutomation(`电脑操作无效：${fallbackFailure}`);
-    }
-  }
-
-  /** Private authority path: an automatic action from a managed seat, never a fabricated peer. */
-  private applyAutomation(seatId: number, type: GameCommandType, payload: Record<string, unknown>): void {
-    const player = this.players[seatId];
-    if (!player || !this.isManaged(player)) {
-      this.cancelAutomation();
-      return;
-    }
-    const result = this.submitAutomation(seatId, type, payload);
-    if (!result.ok) {
-      const kind = this.engine.kind;
-      const label = kind === 'doudizhu' || kind === 'guandan' ? player.name : '电脑操作无效';
-      this.failAutomation(`${label}：${result.message}`);
-    }
-  }
-
-  private submitAutomation(seatId: number, type: GameCommandType, payload: Record<string, unknown>): GameResult {
-    const result = this.engine.command(seatId, type, payload);
-    if (!result.ok) return result;
-    this.recordCommand(seatId, type, payload);
-    this.nextAutomationAt = Date.now() + (this.engine.kind === 'guandan' ? GUANDAN_AUTOMATION_INTERVAL_MS : AUTOMATION_INTERVAL_MS);
-    this.cancelAutomation();
-    this.version += 1;
-    this.refreshAutomation();
-    this.refreshTurnTimer();
-    this.broadcast();
-    return result;
-  }
-
-  /** Honest public failure: stop automatic progress here and tell the room why. */
-  private failAutomation(reason: string): void {
-    this.cancelAutomation();
-    this.automationFailure = reason;
-    this.version += 1;
-    this.refreshTurnTimer();
-    this.broadcast();
-  }
-
-  /** Deterministic local bidding: never passes at the opening bid, so no all-pass redeal loop. */
-  private localBid(seatId: number, currentBid: number): 0 | 1 | 2 | 3 {
-    if (currentBid === 0) return 1;
-    let strength = 0;
-    for (const card of this.engine.handOf(seatId)) {
-      if (card.rank >= 15) strength += 1;
-    }
-    if (currentBid === 1) return strength >= 3 ? 2 : 0;
-    if (currentBid === 2) return strength >= 4 ? 3 : 0;
-    return 0;
-  }
-
-  /** Public snapshot of the table for the runtime: own hand plus public facts only. */
-  private runtimeState(seatId: number, view: DoudizhuGameFields): DouZeroState {
-    const counts = this.players.map((player) => (player ? this.engine.handOf(player.seatId).length : 0));
-    return {
-      selfSeat: seatId,
-      turn: view.turn ?? seatId,
-      landlord: view.landlord ?? seatId,
-      hand: this.engine.handOf(seatId),
-      bottom: view.bottom,
-      counts: [counts[0] ?? 0, counts[1] ?? 0, counts[2] ?? 0],
-      tablePlays: view.tablePlays,
-      lastPlay: view.lastPlay,
-    };
-  }
+  // ---------------------------------------------------------------- internals
 
   private newPlayer(seatId: number, name: string, peer: Peer): Player {
     return {
@@ -2490,8 +1625,6 @@ export class Room {
     this.hostSeatId = next ? next.seatId : null;
   }
 
-  // ---------------------------------------------------------------- internals
-
   private requiredPlayer(peer: Peer, id: string): Player | null {
     if (peer.role !== 'player' || peer.seatId === null) {
       this.fail(peer, id, '只有玩家可以执行该操作');
@@ -2519,9 +1652,9 @@ export class Room {
     this.version += 1;
     // Roster/connection changes decide whether automation and clocks may run at all.
     const now = this.boardNow();
-    if (!this.expireBoardClock(now)) this.refreshBoardClock(now);
+    if (!this.boardClock.expire(now)) this.boardClock.refresh(now);
     this.refreshAutomation();
-    this.refreshTurnTimer();
+    this.automation.refreshTurnTimer();
     this.broadcast();
   }
 
@@ -2534,9 +1667,9 @@ export class Room {
   /** Stop every room-owned timer/work item: called before deletion and on process shutdown. */
   dispose(message = '房间已关闭'): void {
     this.invalidateAutomation();
-    this.cancelBoardAnalysis();
-    this.clearTurnTimer();
-    this.stopBoardClock(this.boardNow());
+    this.boardAi.cancelAnalysis();
+    this.automation.clearTurnTimer();
+    this.boardClock.stop(this.boardNow());
     for (const spectator of this.spectators.values()) {
       const peer = spectator.peer;
       if (!peer) continue;

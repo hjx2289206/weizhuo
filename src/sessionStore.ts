@@ -144,7 +144,8 @@ function parseIdentity(raw: string | null): SavedSession | null {
     return {
       code,
       role: parsed.role === 'table' || parsed.role === 'spectator' ? parsed.role : 'player',
-      seatId: typeof seatId === 'number' && Number.isSafeInteger(seatId) && seatId >= 0 ? seatId : null,
+      seatId:
+        typeof seatId === 'number' && Number.isSafeInteger(seatId) && seatId >= 0 ? seatId : null,
       roomMode: parsed.roomMode === 'phone' ? 'phone' : 'tablet',
       // Absent or unknown kinds stay absent: an old record is still a valid record.
       ...(isGameKind(game) ? { game } : {}),
@@ -189,17 +190,33 @@ function tokenKey(role: Role, code: string, seatId: number | null): string | nul
   return role === 'player' && seatId !== null ? playerTokenKey(code, seatId) : null;
 }
 
-export function readRoomToken(store: StorageLike | null, code: string, role: Role, seatId: number | null): string | null {
+export function readRoomToken(
+  store: StorageLike | null,
+  code: string,
+  role: Role,
+  seatId: number | null,
+): string | null {
   const key = tokenKey(role, code, seatId);
   return key ? readKey(store, key) : null;
 }
 
-export function writeRoomToken(store: StorageLike | null, code: string, role: Role, seatId: number | null, token: string): void {
+export function writeRoomToken(
+  store: StorageLike | null,
+  code: string,
+  role: Role,
+  seatId: number | null,
+  token: string,
+): void {
   const key = tokenKey(role, code, seatId);
   if (key) writeKey(store, key, token);
 }
 
-export function removeRoomToken(store: StorageLike | null, code: string, role: Role, seatId: number | null): void {
+export function removeRoomToken(
+  store: StorageLike | null,
+  code: string,
+  role: Role,
+  seatId: number | null,
+): void {
   const key = tokenKey(role, code, seatId);
   if (key) removeKey(store, key);
 }
@@ -251,7 +268,13 @@ export function persistCredential(stores: Stores, credential: Credential): Saved
     writeKey(stores.tab, spectatorKey(credential.code), JSON.stringify(credential));
     return record;
   }
-  writeRoomToken(stores.durable, credential.code, credential.role, credential.seatId, credential.token);
+  writeRoomToken(
+    stores.durable,
+    credential.code,
+    credential.role,
+    credential.seatId,
+    credential.token,
+  );
   writeKey(stores.durable, roomRecordKey(credential.code), JSON.stringify(record));
   writeLastCode(stores, credential.code);
   return record;
@@ -265,22 +288,27 @@ export function persistCredential(stores: Stores, credential: Credential): Saved
  */
 export function forgetCredential(stores: Stores, credential: Credential): void {
   const tab = readTabCredential(stores.tab);
-  if (tab && tab.code === credential.code && tab.token === credential.token) writeTabCredential(stores.tab, null);
+  if (tab && tab.code === credential.code && tab.token === credential.token)
+    writeTabCredential(stores.tab, null);
   if (credential.role === 'spectator') {
     const key = spectatorKey(credential.code);
-    if (parseCredential(readKey(stores.tab, key))?.token === credential.token) removeKey(stores.tab, key);
+    if (parseCredential(readKey(stores.tab, key))?.token === credential.token)
+      removeKey(stores.tab, key);
     return;
   }
 
   const stored = readRoomToken(stores.durable, credential.code, credential.role, credential.seatId);
   const tokenIsOurs = stored !== null && stored === credential.token;
-  if (tokenIsOurs) removeRoomToken(stores.durable, credential.code, credential.role, credential.seatId);
+  if (tokenIsOurs)
+    removeRoomToken(stores.durable, credential.code, credential.role, credential.seatId);
 
   const record = readRoomRecord(stores.durable, credential.code);
-  const recordIsOurs = record !== null && record.role === credential.role && record.seatId === credential.seatId;
+  const recordIsOurs =
+    record !== null && record.role === credential.role && record.seatId === credential.seatId;
   // A record whose token is gone would be a dangling Continue; drop it only when nothing newer
   // occupies the slot, and never when it describes a different seat or role.
-  if (recordIsOurs && (tokenIsOurs || stored === null)) removeKey(stores.durable, roomRecordKey(credential.code));
+  if (recordIsOurs && (tokenIsOurs || stored === null))
+    removeKey(stores.durable, roomRecordKey(credential.code));
 
   if (readSavedSession(stores) === null) clearLastCode(stores, credential.code);
 }
@@ -333,7 +361,8 @@ export function resolveCredential(intent: IdentityIntent, stores: Stores): Crede
   if (intent.seat !== null) {
     const token = readRoomToken(stores.durable, intent.code, 'player', intent.seat);
     if (!token) return null;
-    const name = record && record.role === 'player' && record.seatId === intent.seat ? record.name : undefined;
+    const name =
+      record && record.role === 'player' && record.seatId === intent.seat ? record.name : undefined;
     return { code: intent.code, token, role: 'player', seatId: intent.seat, roomMode, name };
   }
 

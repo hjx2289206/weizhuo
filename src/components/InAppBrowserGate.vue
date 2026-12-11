@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import AppIcon from './AppIcon.vue'
-import { ref } from 'vue'
-import { detectInAppBrowser } from '../../shared/inAppBrowser'
+import AppIcon from './AppIcon.vue';
+import { ref } from 'vue';
+import { detectInAppBrowser } from '../../shared/inAppBrowser';
 
 /**
  * Hard gate for WeChat / QQ embedded webviews.
@@ -13,16 +13,17 @@ import { detectInAppBrowser } from '../../shared/inAppBrowser'
  * copy button reports success only when the browser actually copied.
  */
 
-const host = detectInAppBrowser(typeof navigator === 'undefined' ? '' : navigator.userAgent)
-const hostLabel = host === 'qq' ? 'QQ 内置浏览器' : host === 'wechat' ? '微信内置浏览器' : '内置浏览器'
-const menuLabel = host === 'qq' ? '右上角「⋯」菜单' : '右上角「···」菜单'
+const host = detectInAppBrowser(typeof navigator === 'undefined' ? '' : navigator.userAgent);
+const hostLabel =
+  host === 'qq' ? 'QQ 内置浏览器' : host === 'wechat' ? '微信内置浏览器' : '内置浏览器';
+const menuLabel = host === 'qq' ? '右上角「⋯」菜单' : '右上角「···」菜单';
 
 /** Byte-identical to the address bar: the external browser must open exactly this page. */
-const currentUrl = typeof location === 'undefined' ? '' : location.href
+const currentUrl = typeof location === 'undefined' ? '' : location.href;
 
-const urlField = ref<HTMLInputElement | null>(null)
-const feedback = ref('')
-const copyState = ref<'idle' | 'copied' | 'manual'>('idle')
+const urlField = ref<HTMLInputElement | null>(null);
+const feedback = ref('');
+const copyState = ref<'idle' | 'copied' | 'manual'>('idle');
 
 async function copyLink(): Promise<void> {
   const canUseClipboardApi =
@@ -30,35 +31,35 @@ async function copyLink(): Promise<void> {
     Boolean(navigator.clipboard) &&
     typeof navigator.clipboard.writeText === 'function' &&
     typeof window !== 'undefined' &&
-    window.isSecureContext
+    window.isSecureContext;
   if (canUseClipboardApi) {
     try {
-      await navigator.clipboard.writeText(currentUrl)
-      copyState.value = 'copied'
-      feedback.value = '链接已复制，请粘贴到外部浏览器的地址栏打开。'
-      return
+      await navigator.clipboard.writeText(currentUrl);
+      copyState.value = 'copied';
+      feedback.value = '链接已复制，请粘贴到外部浏览器的地址栏打开。';
+      return;
     } catch {
       /* clipboard API refused: fall back to a selectable copy below */
     }
   }
-  const field = urlField.value
-  let copied = false
+  const field = urlField.value;
+  let copied = false;
   if (field) {
-    field.focus({ preventScroll: true })
-    field.select()
+    field.focus({ preventScroll: true });
+    field.select();
     try {
-      copied = document.execCommand('copy')
+      copied = document.execCommand('copy');
     } catch {
-      copied = false
+      copied = false;
     }
   }
   if (copied) {
-    copyState.value = 'copied'
-    feedback.value = '链接已复制，请粘贴到外部浏览器的地址栏打开。'
-    return
+    copyState.value = 'copied';
+    feedback.value = '链接已复制，请粘贴到外部浏览器的地址栏打开。';
+    return;
   }
-  copyState.value = 'manual'
-  feedback.value = '当前浏览器不允许自动复制。链接已选中，请手动复制后粘贴到外部浏览器打开。'
+  copyState.value = 'manual';
+  feedback.value = '当前浏览器不允许自动复制。链接已选中，请手动复制后粘贴到外部浏览器打开。';
 }
 </script>
 
@@ -87,11 +88,16 @@ async function copyLink(): Promise<void> {
         autocomplete="off"
         autocapitalize="off"
       />
-      <button class="browser-gate-copy" type="button" @click="copyLink"><AppIcon name="copy" />复制链接</button>
+      <button class="browser-gate-copy" type="button" @click="copyLink">
+        <AppIcon name="copy" />
+        复制链接
+      </button>
       <p class="browser-gate-feedback" :class="`is-${copyState}`" role="status" aria-live="polite">
         {{ feedback }}
       </p>
-      <p class="browser-gate-note">建议先用外部浏览器打开再入座；如已入座，换浏览器或手机需由房主确认接替。</p>
+      <p class="browser-gate-note">
+        建议先用外部浏览器打开再入座；如已入座，换浏览器或手机需由房主确认接替。
+      </p>
     </section>
   </div>
 </template>
