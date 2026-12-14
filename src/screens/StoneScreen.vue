@@ -153,11 +153,12 @@ const statusInstruction = computed(() => {
     return '点击棋子，标记或取消整块死子；双方确认后才结算。有争议可继续下棋。';
   }
   if (selected.value !== null) {
-    return `预选 ${stoneCoordinate(selected.value, snap.stones.size)}，点“确认落子”才会提交。`;
+    return `预选 ${stoneCoordinate(selected.value, snap.stones.size)}，再次轻点该位置或点“确认落子”即可落子。`;
   }
-  if (snap.game === 'go') return '点空交叉点预选，再确认落子。提子由系统完成。';
-  if (rule.value === 'renju') return '黑方恰好五连获胜，白方五连或长连获胜。';
-  return '点空交叉点预选，再确认落子。横、竖、斜先连五子或以上获胜。';
+  if (snap.game === 'go') return '点空交叉点预选，再次轻点或确认落子。提子由系统完成。';
+  if (rule.value === 'renju')
+    return '黑方恰好五连获胜，白方五连或长连获胜；点选后再点一次即可落子。';
+  return '点空交叉点预选，再次轻点或确认落子。横、竖、斜先连五子或以上获胜。';
 });
 
 const metaLeft = computed(() => {
@@ -202,8 +203,16 @@ function select(point: number): void {
     void run(() => props.game.stoneScore('mark', point, shared.value ? 0 : undefined));
     return;
   }
-  if (canPlay.value && s.value.stones.board[point] === null) {
-    selected.value = selected.value === point ? null : point;
+  if (canPlay.value) {
+    if (s.value.stones.board[point] === null) {
+      if (selected.value === point) {
+        place();
+      } else {
+        selected.value = point;
+      }
+    } else if (selected.value !== null) {
+      selected.value = null;
+    }
   }
 }
 
@@ -366,6 +375,14 @@ function openResign(): void {
         @click="place"
       >
         确认落子{{ selected === null ? '' : ' · ' + stoneCoordinate(selected, s.stones.size) }}
+      </button>
+      <button
+        v-if="selected !== null"
+        class="button secondary stone-cancel"
+        :disabled="!canPlay"
+        @click="selected = null"
+      >
+        取消
       </button>
       <button
         v-if="s.game === 'go'"
@@ -597,6 +614,10 @@ function openResign(): void {
 
 .stone-place {
   flex: 2 !important;
+}
+
+.stone-cancel {
+  flex: 0 1 auto !important;
 }
 
 .stone-score-row {

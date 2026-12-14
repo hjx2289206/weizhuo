@@ -14,7 +14,7 @@
   flex-direction: column;
   height: 100dvh;
   min-height: 0;
-  overflow: hidden;
+  overflow: clip;
   color: var(--ct-ink);
   background: radial-gradient(
     90% 120% at 50% 42%,
@@ -33,7 +33,7 @@
 }
 .phone-table-screen.card-table-frame[data-phase] {
   height: 100dvh;
-  overflow: hidden;
+  overflow: clip;
 }
 
 /* ---------------------------------------------------------------- header */
@@ -318,9 +318,11 @@
   color: #f1ead6;
 }
 .card-table-frame .phone-board .turn-pill.your-turn {
-  border-color: #e2c87f;
+  border-color: #e5c878;
   background: #e2c87f;
   color: #1b3a31;
+  font-weight: 600;
+  animation: your-turn-glow 2.2s ease-in-out infinite;
 }
 
 /* --------------------------------------------------------------- actions */
@@ -330,17 +332,46 @@
 }
 .card-table-frame .phone-table-actions .button,
 .card-table-frame .play-actions-buttons .button {
-  border: 1px solid #e2c87fa6;
-  background: #fffdf620;
-  color: #fff8e6;
+  border: 1px solid #d6be8773;
+  background: #fffdf612;
+  color: #f4eedc;
   box-shadow: none;
+}
+.card-table-frame .phone-table-actions .button.secondary,
+.card-table-frame .play-actions-buttons .button.secondary {
+  border-color: #e2c87fb3;
+  background: #fffdf622;
+  color: #fff8e6;
+}
+.card-table-frame .phone-table-actions .button:not(:disabled):hover,
+.card-table-frame .play-actions-buttons .button:not(:disabled):hover {
+  border-color: #e5c878;
+  background: #fffdf62e;
+}
+.card-table-frame .phone-table-actions .button:not(:disabled):active,
+.card-table-frame .play-actions-buttons .button:not(:disabled):active {
+  transform: translateY(1px);
 }
 .card-table-frame .phone-table-actions .button.primary,
 .card-table-frame .play-actions-buttons .button.primary {
   border-color: #b89d5c;
-  background: linear-gradient(#e2cd94, #c9ae6c);
+  background: linear-gradient(#e6d39c, #c9ae6c);
   color: #1b3a31;
   box-shadow: 0 2px 0 #8f7843;
+}
+.card-table-frame .phone-table-actions .button.primary:not(:disabled):hover,
+.card-table-frame .play-actions-buttons .button.primary:not(:disabled):hover {
+  border-color: #e5c878;
+  background: linear-gradient(#ebd8a2, #d4ba77);
+}
+.card-table-frame .phone-table-actions .button.primary:not(:disabled):active,
+.card-table-frame .play-actions-buttons .button.primary:not(:disabled):active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #8f7843;
+}
+.card-table-frame .play-actions-buttons .button.primary.attention,
+.card-table-frame .phone-table-actions .button.primary.attention {
+  animation: card-table-play-attention 1.6s ease-in-out infinite;
 }
 .card-table-frame .phone-table-actions .button:disabled,
 .card-table-frame .play-actions-buttons .button:disabled {
@@ -364,6 +395,53 @@
 }
 .card-table-frame .phone-own-hand {
   z-index: var(--z-board);
+  overflow-x: clip;
+  overflow-y: visible;
+}
+.card-table-frame .fan-card.selected {
+  --lift: 28px;
+  filter: drop-shadow(0 0 2px #e5c878aa) drop-shadow(0 8px 10px #061c1866);
+  box-shadow: none;
+}
+.card-table-frame .fan-card.selected .playing-card {
+  outline: 2.5px solid #e5c878;
+  outline-offset: -2px;
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 1px #b8964ea6,
+    0 6px 16px #e5c87859;
+}
+@keyframes your-turn-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 #e5c87800;
+  }
+  50% {
+    box-shadow:
+      0 0 0 5px #e5c87842,
+      0 0 14px #e5c87855;
+  }
+}
+@keyframes card-table-play-attention {
+  0%,
+  100% {
+    box-shadow:
+      0 2px 0 #8f7843,
+      0 0 0 0 #e5c87800;
+  }
+  50% {
+    box-shadow:
+      0 2px 0 #8f7843,
+      0 0 0 5px #e5c87845,
+      0 0 14px #e5c87859;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-table-frame .phone-board .turn-pill.your-turn,
+  .card-table-frame .play-actions-buttons .button.primary.attention,
+  .card-table-frame .phone-table-actions .button.primary.attention {
+    animation: none;
+  }
 }
 .card-table-frame .hand-sort-chip {
   border-color: #d6be8780;

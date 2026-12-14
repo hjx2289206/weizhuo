@@ -252,7 +252,7 @@ const requestStatus = computed(() => {
           <button
             class="quick-tile"
             type="button"
-            :aria-label="`快速练习 · ${GAME_DEFINITIONS[practiceGame].name}`"
+            :aria-label="`快速练习 · ${GAME_DEFINITIONS[practiceGame].name}，${playersLabel(practiceGame)}，${categoryLabel(practiceGame)}`"
             :disabled="busy"
             @click="practice(practiceGame)"
           >

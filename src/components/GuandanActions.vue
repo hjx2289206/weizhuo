@@ -31,6 +31,22 @@ const hintEnabled = computed(() => props.view.playEnabled.value && !props.game.b
 </template>
 
 <style scoped>
+.guandan-actions :deep(.play-actions-buttons) {
+  gap: 9px;
+}
+.guandan-actions :deep(.play-actions-buttons .button) {
+  min-height: 40px;
+  min-width: 56px;
+  padding: 7px 13px;
+}
+.guandan-actions :deep(.play-actions-buttons .primary) {
+  min-width: 96px;
+  margin-inline: 2px 6px;
+  font-weight: 700;
+}
+.guandan-actions :deep(.play-actions-buttons .secondary) {
+  font-weight: 600;
+}
 .guandan-selection-status {
   max-width: 190px;
   overflow: hidden;
@@ -39,7 +55,24 @@ const hintEnabled = computed(() => props.view.playEnabled.value && !props.game.b
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-@media (max-width: 560px) {
+@media (min-width: 900px) and (min-height: 551px) {
+  .guandan-actions :deep(.play-actions-buttons .button) {
+    min-height: 42px;
+  }
+}
+@media (max-width: 560px), (max-height: 550px) and (orientation: landscape) {
+  .guandan-actions :deep(.play-actions-buttons) {
+    gap: 6px;
+  }
+  .guandan-actions :deep(.play-actions-buttons .button) {
+    min-height: 38px;
+    min-width: 48px;
+    padding: 6px 10px;
+  }
+  .guandan-actions :deep(.play-actions-buttons .primary) {
+    min-width: 82px;
+    margin-inline: 2px 4px;
+  }
   .guandan-selection-status {
     max-width: 100%;
     font-size: var(--text-compact);

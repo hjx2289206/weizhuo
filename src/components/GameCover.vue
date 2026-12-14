@@ -181,18 +181,18 @@ const artworkId = `collection-cover-${useId()}`;
       </template>
     </g>
     <g v-if="game === 'reversi'" transform="translate(94 18) rotate(-7 88 88)">
-      <rect x="2" y="5" width="176" height="176" rx="9" fill="#2a3849" opacity=".15" />
-      <rect width="176" height="176" rx="9" fill="#e6ddc9" stroke="#a89b83" />
-      <rect x="12" y="12" width="152" height="152" rx="2" fill="#65758c" />
+      <rect x="2" y="5" width="176" height="176" rx="9" fill="#0e2a21" opacity=".18" />
+      <rect width="176" height="176" rx="9" fill="#ede5d4" stroke="#b8964e" />
+      <rect x="12" y="12" width="152" height="152" rx="2" fill="#235546" />
       <path
         v-for="i in 7"
         :key="i"
         :d="'M12 ' + (12 + i * 19) + 'H164M' + (12 + i * 19) + ' 12V164'"
         fill="none"
-        stroke="#384960"
+        stroke="#d6be8748"
         stroke-width=".7"
       />
-      <rect x="13" y="13" width="17" height="17" rx="2.8" fill="#eccb8566" stroke="#ebce9b" />
+      <rect x="13" y="13" width="17" height="17" rx="2.8" fill="#e6bc594d" stroke="#f5d88b" />
       <g
         v-for="(point, index) in [0, 9, 18, 28, 35, 36, 44, 27, 20, 37, 29, 45]"
         :key="point"
@@ -200,17 +200,17 @@ const artworkId = `collection-cover-${useId()}`;
           'translate(' + (21.5 + (point % 8) * 19) + ' ' + (21.5 + Math.floor(point / 8) * 19) + ')'
         "
       >
-        <ellipse cy="1.3" rx="7.3" ry="7" fill="#30425766" />
+        <ellipse cy="1.3" rx="7.3" ry="7" fill="#0b221a66" />
         <circle
           r="7"
-          :fill="index < 7 ? '#243446' : '#f3e9d2'"
-          :stroke="index < 7 ? '#182735' : '#c7b693'"
+          :fill="index < 7 ? '#1d2421' : '#f5eedc'"
+          :stroke="index < 7 ? '#101715' : '#c7b693'"
           stroke-width=".6"
         />
         <circle
           r="5.2"
           fill="none"
-          :stroke="index < 7 ? '#708498' : '#9a8b6f'"
+          :stroke="index < 7 ? '#7d8d85' : '#9a8b6f'"
           stroke-width=".45"
         />
       </g>

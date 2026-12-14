@@ -520,11 +520,11 @@ watchEffect((onCleanup) => {
 /* ------------------------------------------------------------------ dock */
 const PHASE_EYEBROW: Record<Phase, string> = {
   deploying: '秘密布阵',
-  lobby: 'Lobby',
-  bidding: 'Bidding',
-  tribute: 'Tribute',
-  playing: 'Playing',
-  finished: 'Result',
+  lobby: '准备阶段',
+  bidding: '叫分阶段',
+  tribute: '进贡还贡',
+  playing: '对局中',
+  finished: '本局结束',
 };
 const phaseEyebrow = computed(() => PHASE_EYEBROW[phase.value]);
 const centerHint = computed(() => {
@@ -974,5 +974,106 @@ const dockText = computed(() => {
 .tablet-seat-suggestion:disabled {
   pointer-events: none;
   opacity: 0.5;
+}
+.table-screen:not(.is-immersive):not(.is-read-only) {
+  overflow-y: auto;
+}
+@media (min-width: 761px) and (min-height: 601px) {
+  .table-screen:not(.is-immersive):not(.is-read-only) {
+    padding-bottom: 14px;
+  }
+  .table-screen:not(.is-immersive):not(.is-read-only) .table-header {
+    height: 60px;
+  }
+  .table-screen:not(.is-immersive):not(.is-read-only) .table-stage {
+    min-height: clamp(260px, 40dvh, 340px);
+  }
+}
+.table-screen:not(.is-immersive):not(.is-read-only) .table-dock {
+  align-items: flex-start;
+  gap: 8px 16px;
+  min-height: 0;
+  padding: 10px 4px 0;
+}
+.table-screen:not(.is-immersive):not(.is-read-only) .dock-copy {
+  flex: 1 1 320px;
+  min-width: 0;
+  gap: 2px;
+}
+.table-screen:not(.is-immersive):not(.is-read-only) .dock-copy .eyebrow,
+.table-screen:not(.is-immersive):not(.is-read-only) .dock-copy p {
+  margin: 0;
+  line-height: 1.45;
+}
+.table-screen:not(.is-immersive):not(.is-read-only) .dock-actions {
+  flex: 0 1 auto;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.table-screen:not(.is-immersive):not(.is-read-only) .dock-actions .start-status {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+.table-screen:not(.is-immersive):not(.is-read-only) .table-dock > .automation-bar {
+  order: 3;
+  gap: 8px 14px;
+  padding-top: 8px;
+  border-top: 1px solid var(--surface-paper-border);
+}
+.table-screen:not(.is-immersive):not(.is-read-only) .turn-timer-row {
+  flex: 1 1 auto;
+  gap: 8px 12px;
+}
+.table-screen:not(.is-immersive):not(.is-read-only) .automation-bar .score-list {
+  min-height: 0;
+  gap: 8px;
+}
+.table-screen:not(.is-immersive):not(.is-read-only) .automation-bar .score-row {
+  padding: 6px 9px;
+  gap: 5px 7px;
+}
+.table-screen:not(.is-immersive):not(.is-read-only) .automation-button {
+  min-height: 30px;
+  padding: 4px 8px;
+}
+.table-screen:not(.is-immersive):not(.is-read-only) .table-dock > :deep(.seat-request-panel) {
+  order: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--surface-paper-border);
+}
+.table-screen:not(.is-immersive):not(.is-read-only)
+  .table-dock
+  > :deep(.seat-request-panel .panel-title) {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.table-screen:not(.is-immersive):not(.is-read-only)
+  .table-dock
+  > :deep(.seat-request-panel > .muted) {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+.table-screen:not(.is-immersive):not(.is-read-only)
+  .table-dock
+  > :deep(.seat-request-panel .request-card) {
+  flex: 1 1 100%;
+  margin-top: 4px;
+  padding: 8px 12px;
+}
+.table-screen:not(.is-immersive):not(.is-read-only) .table-dock > .muted {
+  order: 5;
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.4;
 }
 </style>

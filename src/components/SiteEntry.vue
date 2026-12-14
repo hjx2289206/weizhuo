@@ -25,13 +25,13 @@ const oriented = computed(() =>
 );
 const visible = computed(
   () =>
-    (props.strict && !oriented.value) ||
-    (mobile.value &&
-      !preview.value &&
-      !(oriented.value && (props.screen.active.value || props.screen.dismissed.value))),
+    mobile.value &&
+    ((props.strict && !oriented.value) ||
+      (!preview.value &&
+        !(oriented.value && (props.screen.active.value || props.screen.dismissed.value)))),
 );
 function browse(): void {
-  if (props.strict && !oriented.value) return;
+  if (mobile.value && props.strict && !oriented.value) return;
   preview.value = true;
   stopAuto();
   props.screen.dismiss();
@@ -138,7 +138,7 @@ onBeforeUnmount(() => {
       </button>
       <p class="entry-note" role="status">{{ screen.note.value }}</p>
       <button
-        v-if="!strict || oriented"
+        v-if="!strict || oriented || !mobile"
         class="entry-browse"
         data-skip-fullscreen
         type="button"

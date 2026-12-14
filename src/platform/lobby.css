@@ -521,9 +521,9 @@
 }
 .sheet-layer .sheet-name {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   font-size: 13px;
 }
 .sheet-layer .sheet-name input {
@@ -536,6 +536,27 @@
   color: inherit;
   font: inherit;
   font-size: 16px;
+}
+.sheet-layer .sheet-name-random {
+  min-height: 37px;
+  padding: 4px 10px;
+  border: 1px solid var(--lobby-line);
+  border-radius: 8px;
+  background: var(--lobby-panel);
+  color: var(--lobby-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+.sheet-layer .sheet-name-random:hover {
+  background: #eaf0e6;
+  border-color: var(--accent-gold);
+  color: var(--lobby-ink);
 }
 .sheet-layer .sheet-name.is-invalid input {
   border-color: #a44439;
@@ -580,7 +601,6 @@
   cursor: pointer;
 }
 .sheet-layer .sheet-entry:hover,
-.sheet-layer .sheet-link:hover,
 .platform-lobby .quick-tile:hover {
   background: #eaf0e6;
 }
@@ -603,8 +623,7 @@
   border-radius: 8px;
   background: #efe8d8;
 }
-.sheet-layer .sheet-tier button,
-.sheet-layer .sheet-link {
+.sheet-layer .sheet-tier button {
   min-height: 34px;
   padding: 3px 7px;
   border: 0;
@@ -626,12 +645,33 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-.sheet-layer .sheet-link {
-  display: flex;
+.sheet-layer .sheet-foot :is(.sheet-link, .tool-button) {
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 1px solid var(--lobby-line);
+  border-radius: var(--radius-sm);
+  background: var(--lobby-panel);
+  color: var(--lobby-ink);
+  font: inherit;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease;
 }
-.sheet-layer .sheet-link .app-icon {
+.sheet-layer .sheet-foot :is(.sheet-link, .tool-button):not(:disabled):hover {
+  background: #eaf0e6;
+  border-color: var(--accent-gold);
+}
+.sheet-layer .sheet-foot :is(.sheet-link, .tool-button):not(:disabled):active {
+  transform: none;
+}
+.sheet-layer .sheet-foot :is(.sheet-link, .tool-button) .app-icon {
   width: 15px;
   height: 15px;
 }
@@ -798,7 +838,8 @@
   .sheet-layer .sheet-entry {
     min-height: 38px;
   }
-  .sheet-layer .sheet-name input {
+  .sheet-layer .sheet-name input,
+  .sheet-layer .sheet-name-random {
     min-height: 31px;
   }
 }

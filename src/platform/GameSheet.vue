@@ -49,6 +49,27 @@ onMounted(() =>
   root.value?.querySelector<HTMLButtonElement>('.sheet-entry')?.focus({ preventScroll: true }),
 );
 
+const RANDOM_NICKNAMES = [
+  '清风',
+  '墨竹',
+  '云松',
+  '听雨',
+  '青岚',
+  '松月',
+  '白鹭',
+  '竹溪',
+  '南山',
+  '素问',
+  '扶摇',
+  '知秋',
+];
+
+function pickRandomNickname(): void {
+  const current = nickname.value.trim();
+  const pool = RANDOM_NICKNAMES.filter((name) => name !== current);
+  nickname.value = pool[Math.floor(Math.random() * pool.length)] ?? RANDOM_NICKNAMES[0]!;
+}
+
 /** Called by the hall when a phone room is refused for want of a name. */
 async function focusName(): Promise<void> {
   await nextTick();
@@ -81,9 +102,10 @@ defineExpose({ focusName });
         </div>
       </header>
       <div class="sheet-body">
-        <label class="sheet-name" :class="{ 'is-invalid': notice }">
-          <span>昵称</span>
+        <div class="sheet-name" :class="{ 'is-invalid': notice }">
+          <label for="sheet-nickname">昵称</label>
           <input
+            id="sheet-nickname"
             ref="nameInput"
             v-model="nickname"
             autocomplete="nickname"
@@ -94,7 +116,15 @@ defineExpose({ focusName });
             :aria-describedby="notice ? 'sheet-name-notice' : undefined"
             @keydown.enter="nameInput?.blur()"
           />
-        </label>
+          <button
+            class="sheet-name-random"
+            type="button"
+            aria-label="随机生成昵称"
+            @click="pickRandomNickname"
+          >
+            随机
+          </button>
+        </div>
         <p v-if="notice" id="sheet-name-notice" class="sheet-notice" role="alert">{{ notice }}</p>
         <div class="sheet-entries">
           <div

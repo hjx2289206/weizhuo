@@ -51,10 +51,13 @@ onBeforeUnmount(() => {
 });
 
 const FAN_MAX_ANGLE = 16;
+const FAN_CROWDED_MAX_ANGLE = 12;
+const FAN_CROWDED_COUNT = 16;
 const FAN_ANGLE_STEP_CAP = 5;
 const FAN_GUTTER = 6;
 /** Every card must keep at least this fraction of its width exposed for rank/suit. */
 const FAN_MIN_REVEAL = 0.31;
+const FAN_CROWDED_MIN_REVEAL = 0.35;
 
 /**
  * Half of a card's horizontal footprint after `deg` rotation about the CSS
@@ -71,6 +74,9 @@ function halfExtent(cardW: number, cardH: number, deg: number): number {
 const layout = computed(() => {
   const count = props.cards.length;
   if (count === 0) return [];
+  const crowded = count >= FAN_CROWDED_COUNT;
+  const minReveal = crowded ? FAN_CROWDED_MIN_REVEAL : FAN_MIN_REVEAL;
+  const maxAngleCap = crowded ? FAN_CROWDED_MAX_ANGLE : FAN_MAX_ANGLE;
   const containerW = Math.max(width.value, 160);
   const cardW = cardWidth();
   const cardH = cardW * 1.44;
@@ -78,11 +84,11 @@ const layout = computed(() => {
   const budget = containerW / 2 - FAN_GUTTER;
   const flatExtent = halfExtent(cardW, cardH, 0);
   const flatStep = halfSpan > 0 ? (budget - flatExtent) / halfSpan : 0;
-  const reveal = Math.min(cardW * FAN_MIN_REVEAL, Math.max(flatStep, 0));
+  const reveal = Math.min(cardW * minReveal, Math.max(flatStep, 0));
 
   // Widest fan that still leaves every card `reveal` px exposed. The fit is
   // monotonic in the angle, so solve halfExtent(A) = budget − halfSpan·reveal.
-  let maxAngle = FAN_MAX_ANGLE;
+  let maxAngle = maxAngleCap;
   if (halfSpan > 0 && cardH > 0) {
     const radius = Math.hypot(cardW / 2, 1.5 * cardH);
     const phase = Math.atan2(1.5 * cardH, cardW / 2);
@@ -90,7 +96,7 @@ const layout = computed(() => {
     if (needed < radius) {
       const ratio = Math.max(-1, Math.min(1, needed / radius));
       const solved = ((phase - Math.acos(ratio)) * 180) / Math.PI;
-      maxAngle = Math.max(0, Math.min(FAN_MAX_ANGLE, solved));
+      maxAngle = Math.max(0, Math.min(maxAngleCap, solved));
     }
   }
   const angleStep = halfSpan > 0 ? Math.min(FAN_ANGLE_STEP_CAP, maxAngle / halfSpan) : 0;
@@ -180,7 +186,11 @@ function onKey(id: string): void {
       @keydown.enter.prevent="onKey(item.card.id)"
       @keydown.space.prevent="onKey(item.card.id)"
     >
-      <PlayingCard v-memo="[item.card.id, item.card.rank, item.card.suit]" :card="item.card" />
+      <PlayingCard
+        v-memo="[item.card.id, item.card.rank, item.card.suit, cards.length >= FAN_CROWDED_COUNT]"
+        :card="item.card"
+        :narrow-corner="cards.length >= FAN_CROWDED_COUNT"
+      />
     </button>
   </div>
 </template>

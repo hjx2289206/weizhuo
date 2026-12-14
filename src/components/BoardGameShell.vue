@@ -372,7 +372,26 @@ async function copyInvite(seatId: number, sideName: (seat: number) => string): P
 .board-roster :deep(article.active) {
   border-color: var(--accent-gold);
   background: var(--surface-paper-warm);
-  box-shadow: 0 0 0 2px #b8964e2e;
+  box-shadow: 0 0 0 2px #b8964e3d;
+  animation: board-turn-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes board-turn-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px #b8964e33;
+  }
+  50% {
+    box-shadow:
+      0 0 0 5px #b8964e18,
+      0 0 12px #b8964e29;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-roster :deep(article.active) {
+    animation: none;
+  }
 }
 
 .board-roster :deep(article > div) {
@@ -772,8 +791,16 @@ async function copyInvite(seatId: number, sideName: (seat: number) => string): P
 
   .board-column {
     order: 1;
-    flex: 1;
+    flex: 1 1 auto;
     min-height: 0;
+    justify-content: center;
+  }
+
+  .board-frame {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: 100%;
+    grid-template-rows: minmax(0, 1fr);
   }
 
   .board-meta {
@@ -788,8 +815,8 @@ async function copyInvite(seatId: number, sideName: (seat: number) => string): P
   .board-panel {
     order: 2;
     flex: none;
-    padding: 0;
-    gap: 8px;
+    padding: 2px 0 4px;
+    gap: 10px;
   }
 
   .board-roster :deep(article) {
@@ -801,7 +828,7 @@ async function copyInvite(seatId: number, sideName: (seat: number) => string): P
   }
 
   .board-actions :deep(.button) {
-    min-height: 38px;
+    min-height: 40px;
   }
 
   .board-panel :deep(.board-last) {
@@ -836,7 +863,7 @@ async function copyInvite(seatId: number, sideName: (seat: number) => string): P
 
   .board-layout,
   .board-panel {
-    gap: 7px;
+    gap: 9px;
   }
 
   .board-brand > strong {
@@ -878,8 +905,8 @@ async function copyInvite(seatId: number, sideName: (seat: number) => string): P
   }
 
   .board-actions :deep(.button) {
-    min-height: 35px;
-    font-size: var(--text-compact);
+    min-height: 40px;
+    font-size: var(--text-xs);
   }
 
   .board-utilities :deep(.tool-button) {
@@ -924,7 +951,7 @@ async function copyInvite(seatId: number, sideName: (seat: number) => string): P
   }
 
   .board-actions :deep(.button) {
-    min-height: 32px;
+    min-height: 36px;
   }
 
   .board-panel :deep(.board-last) {

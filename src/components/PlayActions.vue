@@ -76,22 +76,34 @@ defineEmits<{ play: []; pass: []; clear: []; hint: [] }>();
   display: flex;
   flex: none;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
 }
-.play-actions-buttons .button {
-  min-height: 34px;
-  min-width: 46px;
-  padding: 6px 11px;
-  border-radius: 10px;
+:where(.play-actions-buttons .button) {
   background: transparent;
   color: var(--ink-secondary);
+}
+.play-actions-buttons .button {
+  min-height: 40px;
+  min-width: 56px;
+  padding: 7px 13px;
+  border-radius: 10px;
   font-size: var(--text-xs);
   white-space: nowrap;
 }
 .play-actions-buttons .primary {
-  min-width: 84px;
+  min-width: 96px;
+  margin-inline: 2px 6px;
+  font-weight: 700;
 }
-@media (max-width: 560px) {
+.play-actions-buttons .secondary {
+  font-weight: 600;
+}
+@media (min-width: 900px) and (min-height: 551px) {
+  .play-actions-buttons .button {
+    min-height: 42px;
+  }
+}
+@media (max-width: 560px), (max-height: 550px) and (orientation: landscape) {
   .play-actions {
     gap: 7px;
   }
@@ -101,14 +113,16 @@ defineEmits<{ play: []; pass: []; clear: []; hint: [] }>();
     gap: 2px;
   }
   .play-actions-buttons {
-    gap: 5px;
+    gap: 6px;
   }
   .play-actions-buttons .button {
-    min-width: 42px;
-    padding: 6px 8px;
+    min-height: 38px;
+    min-width: 48px;
+    padding: 6px 10px;
   }
   .play-actions-buttons .primary {
-    min-width: 72px;
+    min-width: 82px;
+    margin-inline: 2px 4px;
   }
 }
 </style>

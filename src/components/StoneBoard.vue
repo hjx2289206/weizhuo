@@ -78,6 +78,19 @@ const shown = computed(() => {
   return board;
 });
 const captured = computed(() => new Set(liveMove.value?.captured ?? []));
+const selectedCoords = computed(() => {
+  const point = props.selected;
+  if (
+    props.live ||
+    point === null ||
+    point < 0 ||
+    point >= props.size ** 2 ||
+    shown.value[point] !== null
+  ) {
+    return null;
+  }
+  return xy(point);
+});
 const drop = computed(() => 1 - (1 - Math.min(1, (props.live?.progress ?? 1) / 0.42)) ** 3);
 const fade = computed(() => Math.max(0, Math.min(1, ((props.live?.progress ?? 0) - 0.55) / 0.45)));
 const ripple = computed(() => {
@@ -178,6 +191,28 @@ function keydown(event: KeyboardEvent, point: number): void {
       />
     </g>
     <g fill="#8f794f"><circle v-for="p in stars" :key="p" :cx="xy(p).x" :cy="xy(p).y" r="3" /></g>
+    <g v-if="selectedCoords" class="stone-crosshair" pointer-events="none" aria-hidden="true">
+      <line
+        x1="40"
+        :y1="selectedCoords.y"
+        x2="560"
+        :y2="selectedCoords.y"
+        stroke="#b87d28"
+        stroke-width="1.6"
+        stroke-dasharray="4 3"
+        opacity="0.78"
+      />
+      <line
+        :x1="selectedCoords.x"
+        y1="40"
+        :x2="selectedCoords.x"
+        y2="560"
+        stroke="#b87d28"
+        stroke-width="1.6"
+        stroke-dasharray="4 3"
+        opacity="0.78"
+      />
+    </g>
     <g fill="#88734d" font-family="sans-serif" font-size="11" text-anchor="middle">
       <template v-for="i in size" :key="i">
         <text :x="40 + (i - 1) * step" y="30">{{ 'ABCDEFGHJKLMNOPQRST'[i - 1] }}</text>
@@ -295,17 +330,30 @@ function keydown(event: KeyboardEvent, point: number): void {
         stroke-width="2"
         pointer-events="none"
       />
-      <circle
+      <g
         v-if="selected === p && stone === null"
-        :cx="xy(p).x"
-        :cy="xy(p).y"
-        :r="radius"
-        :fill="previewSide === 0 ? '#233b2b' : '#fffef2'"
-        opacity=".6"
-        stroke="#9c7234"
-        stroke-width="2"
+        class="stone-preview"
         pointer-events="none"
-      />
+        aria-hidden="true"
+      >
+        <circle
+          :cx="xy(p).x"
+          :cy="xy(p).y"
+          :r="radius"
+          :fill="previewSide === 0 ? '#233b2b' : '#fffef2'"
+          opacity=".68"
+          :stroke="previewSide === 0 ? '#f5d88b' : '#7a541e'"
+          stroke-width="1.8"
+        />
+        <circle
+          :cx="xy(p).x"
+          :cy="xy(p).y"
+          :r="radius + Math.max(2.6, radius * 0.22)"
+          fill="none"
+          stroke="#b87d28"
+          stroke-width="2"
+        />
+      </g>
       <g
         v-if="stone === null && forbidden.has(p)"
         class="stone-forbidden"
