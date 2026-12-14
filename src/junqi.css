@@ -141,15 +141,20 @@
   width: 36px;
   height: 36px;
   border-radius: 9px;
-  font: 18px var(--font-serif);
+  font: 700 18px var(--font-serif);
+  box-shadow:
+    inset 0 -2px 0 #00000018,
+    0 1px 2px #16261d14;
 }
 .junqi-side.red {
-  background: #f0e0d0;
-  color: #9b4237;
+  background: #f6e4de;
+  color: #9b2921;
+  border: 1px solid #b5403545;
 }
 .junqi-side.blue {
-  background: #e0e9ed;
-  color: #356083;
+  background: #e1ebf3;
+  color: #1c4a75;
+  border: 1px solid #2f669645;
 }
 .junqi-small-button {
   flex: none;
@@ -514,12 +519,14 @@
   line-height: 1.6;
 }
 .junqi-side.green {
-  background: #e3ebd7;
-  color: #426442;
+  background: #e0ede4;
+  color: #245a38;
+  border: 1px solid #3b785045;
 }
 .junqi-side.purple {
-  background: #eee2ec;
-  color: #795773;
+  background: #efe3f0;
+  color: #67356b;
+  border: 1px solid #844d8945;
 }
 .junqi-seat.is-out {
   border-style: dashed;

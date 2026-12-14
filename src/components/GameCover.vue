@@ -344,7 +344,8 @@ const artworkId = `collection-cover-${useId()}`;
       </g>
     </template>
     <g v-if="game === 'chess'" transform="translate(86 15) rotate(-8 90 95)">
-      <rect x="-7" y="-7" width="194" height="194" rx="9" fill="#d1bd92" stroke="#af9c76" />
+      <rect x="-7" y="-7" width="194" height="194" rx="9" fill="#e2cfa4" stroke="#a48854" />
+      <rect x="-2" y="-2" width="184" height="184" rx="2.5" fill="#345243" />
       <rect
         v-for="p in 16"
         :key="p"
@@ -352,7 +353,7 @@ const artworkId = `collection-cover-${useId()}`;
         :y="Math.floor((p - 1) / 4) * 45"
         width="45"
         height="45"
-        :fill="(Math.floor((p - 1) / 4) + ((p - 1) % 4)) % 2 ? '#78927a' : '#eee4c9'"
+        :fill="(Math.floor((p - 1) / 4) + ((p - 1) % 4)) % 2 ? '#5d7d69' : '#f2ead4'"
       />
       <g transform="translate(55 65) scale(1.55)">
         <ChessToken :piece="{ id: 'cover-white', side: 0, rank: 'n' }" />

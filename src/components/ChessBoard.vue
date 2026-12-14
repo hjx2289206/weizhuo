@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, useId } from 'vue';
 import type { AnalysisMove } from '../../shared/boardAnalysis';
 import {
   chessCoordinate,
@@ -35,6 +35,7 @@ const props = defineProps<{
   playback?: ChessPlayback | null;
 }>();
 const emit = defineEmits<{ select: [point: number] }>();
+const frameGradId = `chess-frame-${useId()}`;
 const point = (p: number) => chessPoint(p, props.opposed ? 0 : props.side);
 const x = (p: number) => point(p).x,
   y = (p: number) => point(p).y;
@@ -142,17 +143,33 @@ function label(p: number) {
     aria-label="国际象棋棋盘，八行八列，白方先行"
     :data-piece-orientation="opposed ? 'opposed' : 'down'"
   >
+    <defs>
+      <linearGradient :id="frameGradId" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#ebdcb9" />
+        <stop offset="100%" stop-color="#d8c394" />
+      </linearGradient>
+    </defs>
     <rect
       x="3"
       y="3"
       width="486"
       height="486"
       rx="14"
-      fill="#e7d8b8"
-      stroke="#b8a77d"
+      :fill="`url(#${frameGradId})`"
+      stroke="#a48854"
       stroke-width="2"
     />
-    <rect x="20" y="20" width="452" height="452" rx="3" fill="#537363" />
+    <rect x="19" y="19" width="454" height="454" rx="4" fill="#345243" />
+    <rect
+      x="20.5"
+      y="20.5"
+      width="451"
+      height="451"
+      rx="2.5"
+      fill="none"
+      stroke="#d6be8770"
+      stroke-width="1"
+    />
     <g
       v-for="(_, p) in board"
       :key="p"
@@ -174,7 +191,7 @@ function label(p: number) {
         :y="y(p) - 28"
         width="56"
         height="56"
-        :fill="(Math.floor(p / 8) + (p % 8)) % 2 === 0 ? '#eee4c9' : '#78927a'"
+        :fill="(Math.floor(p / 8) + (p % 8)) % 2 === 0 ? '#f2ead4' : '#5d7d69'"
       />
       <rect
         v-if="last?.from === p"
@@ -191,6 +208,14 @@ function label(p: number) {
         width="56"
         height="56"
         fill="#e0b45c59"
+      />
+      <rect
+        v-if="selected === p"
+        :x="x(p) - 28"
+        :y="y(p) - 28"
+        width="56"
+        height="56"
+        fill="#e8c4605c"
       />
     </g>
     <BoardMoveTrail
@@ -236,22 +261,32 @@ function label(p: number) {
       <template v-for="(_, p) in board" :key="`overlay-${p}`">
         <rect
           v-if="selected === p"
-          :x="x(p) - 26"
-          :y="y(p) - 26"
-          width="52"
-          height="52"
+          :x="x(p) - 26.5"
+          :y="y(p) - 26.5"
+          width="53"
+          height="53"
           fill="none"
-          stroke="#c39539"
+          stroke="#c49a3a"
           stroke-width="3"
         />
         <circle
-          v-if="targets.includes(p)"
+          v-if="targets.includes(p) && !board[p]"
           :cx="x(p)"
           :cy="y(p)"
-          :r="board[p] ? 25 : 7"
-          :fill="board[p] ? 'none' : '#244f46aa'"
-          stroke="#f6efd5"
-          stroke-width="2"
+          r="8.5"
+          fill="#2a5c4688"
+          stroke="#fffdf655"
+          stroke-width="1.5"
+        />
+        <circle
+          v-else-if="targets.includes(p) && board[p]"
+          :cx="x(p)"
+          :cy="y(p)"
+          r="24.5"
+          fill="none"
+          stroke="#c74332"
+          stroke-width="3.5"
+          opacity="0.82"
         />
       </template>
     </g>
@@ -294,16 +329,23 @@ function label(p: number) {
       <path d="M-7-7L7 7M-7 7L7-7" stroke="#b75e48" stroke-width="3" />
     </g>
     <g
-      fill="#6d7052"
-      font-size="12"
+      fill="#5b4b32"
+      font-size="11"
+      font-weight="600"
       text-anchor="middle"
       font-family="sans-serif"
       pointer-events="none"
     >
-      <text v-for="col in 8" :key="`c${col}`" :x="50 + (col - 1) * 56" y="485">
+      <text v-for="col in 8" :key="`c${col}`" :x="50 + (col - 1) * 56" y="484">
         {{ !opposed && side === 1 ? 'hgfedcba'[col - 1] : 'abcdefgh'[col - 1] }}
       </text>
-      <text v-for="row in 8" :key="`r${row}`" x="12" :y="54 + (row - 1) * 56">
+      <text
+        v-for="row in 8"
+        :key="`r${row}`"
+        x="12"
+        :y="50 + (row - 1) * 56"
+        dominant-baseline="central"
+      >
         {{ !opposed && side === 1 ? row : 9 - row }}
       </text>
     </g>
