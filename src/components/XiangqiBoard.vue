@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, useId } from 'vue';
 import type { AnalysisMove } from '../../shared/boardAnalysis';
 import {
   xiangqiCoordinate,
@@ -122,26 +122,58 @@ function label(point: number): string {
   return `${xiangqiCoordinate(point)} ${piece ? `${xiangqiSideName(piece.side)}${xiangqiName(piece)}` : '空位'}${!props.disabled && props.targets.includes(point) ? '，可以走到这里' : ''}`;
 }
 const marks = [19, 25, 27, 29, 31, 33, 35, 54, 56, 58, 60, 62, 64, 70];
+const uid = useId();
+const bezelId = `xq-bezel-${uid}`;
+const woodId = `xq-wood-${uid}`;
 </script>
 <template>
   <svg
     class="xiangqi-board"
-    :viewBox="camera || '0 0 500 540'"
+    :viewBox="camera || '0 -8 500 564'"
     :data-piece-orientation="opposed ? 'opposed' : 'down'"
     xmlns="http://www.w3.org/2000/svg"
     role="group"
     aria-label="中国象棋棋盘，九路十横，红黑双方各十六子"
   >
-    <rect x="3" y="3" width="494" height="534" rx="15" fill="#d7bb83" stroke="#ae8c56" />
-    <rect x="12" y="12" width="476" height="516" rx="9" fill="#f2dfb5" stroke="#edcf94" />
-    <path
-      d="M22 30Q180 20 478 31M22 116Q220 123 478 109M22 401Q230 393 478 405M22 510Q170 501 478 512"
-      stroke="#bc9352"
-      stroke-width=".8"
-      fill="none"
-      opacity=".14"
+    <defs>
+      <linearGradient :id="bezelId" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#d5b377" />
+        <stop offset="100%" stop-color="#b38c4e" />
+      </linearGradient>
+      <linearGradient :id="woodId" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#f6e6be" />
+        <stop offset="55%" stop-color="#ebd4a0" />
+        <stop offset="100%" stop-color="#dfc285" />
+      </linearGradient>
+    </defs>
+    <rect
+      x="3"
+      y="-5"
+      width="494"
+      height="558"
+      rx="15"
+      :fill="`url(#${bezelId})`"
+      stroke="#856332"
+      stroke-width="1.5"
     />
-    <g fill="none" stroke="#7f6849" stroke-width="1.3">
+    <rect x="12" y="4" width="476" height="540" rx="9" :fill="`url(#${woodId})`" stroke="#c7a164" />
+    <path
+      d="M22 30Q180 20 478 31M22 116Q220 123 478 109M22 204Q160 197 478 208M22 332Q290 340 478 327M22 401Q230 393 478 405M22 510Q170 501 478 512"
+      stroke="#a67c3c"
+      stroke-width="0.85"
+      fill="none"
+      opacity="0.11"
+    />
+    <path
+      d="M18 19V11H26M474 11H482V19M18 529V537H26M474 537H482V529"
+      fill="none"
+      stroke="#9a7842"
+      stroke-width="1.4"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      opacity="0.65"
+    />
+    <g fill="none" stroke="#664f33" stroke-width="1.35">
       <path v-for="row in 10" :key="`r${row}`" :d="`M50 ${45 + (row - 1) * 50}H450`" />
       <path
         v-for="col in 9"
@@ -154,25 +186,49 @@ const marks = [19, 25, 27, 29, 31, 33, 35, 54, 56, 58, 60, 62, 64, 70];
       />
       <path d="M200 45L300 145M300 45L200 145M200 395L300 495M300 395L200 495" />
     </g>
-    <rect x="44" y="39" width="412" height="462" fill="none" stroke="#7f6849" stroke-width="2.1" />
+    <rect x="44" y="39" width="412" height="462" fill="none" stroke="#664f33" stroke-width="2.2" />
+    <rect
+      x="41"
+      y="36"
+      width="418"
+      height="468"
+      fill="none"
+      stroke="#664f33"
+      stroke-width="0.7"
+      opacity="0.55"
+    />
+    <path
+      d="M66 270H102M198 270H304M400 270H434"
+      fill="none"
+      stroke="#9a7c4b"
+      stroke-width="0.9"
+      opacity="0.32"
+    />
     <g
       font-family="Songti SC, Noto Serif SC, serif"
       font-size="28"
-      fill="#887149"
+      fill="#6d5535"
       text-anchor="middle"
-      letter-spacing="9"
+      letter-spacing="10"
     >
       <text x="147" y="279">楚河</text>
       <text x="355" y="279">汉界</text>
     </g>
-    <g fill="none" stroke="#8d7753" stroke-width="1.2">
+    <g fill="none" stroke="#6f5739" stroke-width="1.2">
       <g v-for="p in marks" :key="p" :transform="`translate(${x(p)} ${y(p)})`">
         <path v-if="(side === 1 ? 8 - (p % 9) : p % 9) > 0" d="M-5-13V-5H-13M-5 13V5H-13" />
         <path v-if="(side === 1 ? 8 - (p % 9) : p % 9) < 8" d="M5-13V-5H13M5 13V5H13" />
       </g>
     </g>
-    <g fill="#9c845a" font-size="11" font-family="Songti SC, serif" text-anchor="middle">
-      <text v-for="col in 9" :key="col" :x="50 + (col - 1) * 50" y="525">
+    <g
+      fill="#6f593b"
+      font-size="11"
+      font-weight="600"
+      font-family="Songti SC, serif"
+      text-anchor="middle"
+      dominant-baseline="central"
+    >
+      <text v-for="col in 9" :key="col" :x="50 + (col - 1) * 50" y="532">
         {{ side === 1 ? 10 - col : '九八七六五四三二一'[col - 1] }}
       </text>
     </g>
@@ -252,19 +308,20 @@ const marks = [19, 25, 27, 29, 31, 33, 35, 54, 56, 58, 60, 62, 64, 70];
         v-if="selected === p"
         :cx="x(p)"
         :cy="y(p)"
-        r="26"
+        r="25.5"
         fill="none"
-        stroke="#4e7950"
-        stroke-width="2.5"
+        stroke="#d6a53a"
+        stroke-width="3"
       />
       <circle
         v-if="targets.includes(p)"
         :cx="x(p)"
         :cy="y(p)"
-        :r="board[p] ? 25.5 : 6"
-        :fill="board[p] ? 'none' : '#5c8158'"
-        :stroke="board[p] ? '#5c8158' : '#f5efdb'"
-        stroke-width="2"
+        :r="board[p] ? 25.5 : 7.5"
+        :fill="board[p] ? 'none' : '#2a6148a8'"
+        :stroke="board[p] ? '#c23b2c' : '#fffdf680'"
+        :stroke-width="board[p] ? 3.2 : 1.5"
+        :opacity="board[p] ? 0.88 : undefined"
       />
     </g>
     <BoardMoveTrail

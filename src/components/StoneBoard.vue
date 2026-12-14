@@ -158,15 +158,26 @@ function keydown(event: KeyboardEvent, point: number): void {
     :aria-label="`${size} 路棋盘，坐标从左上角开始，字母表示列，数字表示行`"
   >
     <defs>
-      <radialGradient :id="`${art}-black`" cx=".32" cy=".25" r=".75">
-        <stop stop-color="#62675e" />
-        <stop offset=".48" stop-color="#30352e" />
-        <stop offset="1" stop-color="#171e18" />
+      <linearGradient :id="`${art}-frame`" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#d9b87a" />
+        <stop offset="100%" stop-color="#b58f4f" />
+      </linearGradient>
+      <linearGradient :id="`${art}-wood`" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#f4e0b4" />
+        <stop offset="55%" stop-color="#e9cd90" />
+        <stop offset="100%" stop-color="#ddbc78" />
+      </linearGradient>
+      <radialGradient :id="`${art}-black`" cx="31%" cy="24%" r="72%">
+        <stop offset="0%" stop-color="#7e8983" />
+        <stop offset="22%" stop-color="#353c38" />
+        <stop offset="66%" stop-color="#171c1a" />
+        <stop offset="100%" stop-color="#0c100e" />
       </radialGradient>
-      <radialGradient :id="`${art}-white`" cx=".3" cy=".2" r=".8">
-        <stop stop-color="#fffef7" />
-        <stop offset=".6" stop-color="#f7f3df" />
-        <stop offset="1" stop-color="#c8c8b6" />
+      <radialGradient :id="`${art}-white`" cx="32%" cy="24%" r="76%">
+        <stop offset="0%" stop-color="#ffffff" />
+        <stop offset="46%" stop-color="#fcf7ea" />
+        <stop offset="82%" stop-color="#e5dbc3" />
+        <stop offset="100%" stop-color="#c6ba9e" />
       </radialGradient>
       <clipPath :id="`${art}-board`">
         <rect x="16" y="16" width="568" height="568" rx="8" />
@@ -178,19 +189,49 @@ function keydown(event: KeyboardEvent, point: number): void {
       width="590"
       height="590"
       rx="14"
-      fill="#ddc18b"
-      stroke="#af9769"
+      :fill="`url(#${art}-frame)`"
+      stroke="#8a6934"
       stroke-width="2"
     />
-    <rect x="15" y="15" width="570" height="570" rx="8" fill="#ead2a0" stroke="#c8ad7a" />
-    <g stroke="#8f794f" stroke-width="1.1">
+    <rect
+      x="15"
+      y="15"
+      width="570"
+      height="570"
+      rx="8"
+      :fill="`url(#${art}-wood)`"
+      stroke="#c8ad7a"
+    />
+    <g :clip-path="`url(#${art}-board)`" fill="none" pointer-events="none" aria-hidden="true">
+      <path
+        d="M16 577 V24 A8 8 0 0 1 24 16 H577"
+        stroke="#faf0d5"
+        stroke-width="1.4"
+        opacity="0.6"
+      />
+      <g stroke="#9e783d" stroke-width="0.9" opacity="0.11">
+        <path d="M56 15 C52 160 62 380 55 585" />
+        <path d="M114 15 C119 190 109 390 116 585" />
+        <path d="M178 15 C173 210 184 410 176 585" />
+        <path d="M241 15 C247 175 236 370 243 585" />
+        <path d="M304 15 C299 225 310 420 302 585" />
+        <path d="M366 15 C372 185 360 395 368 585" />
+        <path d="M428 15 C423 200 434 405 426 585" />
+        <path d="M490 15 C496 170 485 385 492 585" />
+        <path d="M546 15 C541 215 551 415 544 585" />
+      </g>
+    </g>
+    <g stroke="#5e4b30" stroke-width="1.15">
       <path
         v-for="i in size"
         :key="i"
         :d="`M40 ${40 + (i - 1) * step}H560M${40 + (i - 1) * step} 40V560`"
       />
+      <rect x="40" y="40" width="520" height="520" fill="none" stroke-width="2" />
     </g>
-    <g fill="#8f794f"><circle v-for="p in stars" :key="p" :cx="xy(p).x" :cy="xy(p).y" r="3" /></g>
+    <g fill="#4e3d25">
+      <circle v-for="p in stars" :key="p" :cx="xy(p).x" :cy="xy(p).y" r="3.4" />
+    </g>
     <g v-if="selectedCoords" class="stone-crosshair" pointer-events="none" aria-hidden="true">
       <line
         x1="40"
@@ -213,10 +254,17 @@ function keydown(event: KeyboardEvent, point: number): void {
         opacity="0.78"
       />
     </g>
-    <g fill="#88734d" font-family="sans-serif" font-size="11" text-anchor="middle">
+    <g
+      fill="#5c4a30"
+      font-family="sans-serif"
+      :font-size="size === 19 ? 9.5 : 11"
+      font-weight="600"
+      text-anchor="middle"
+      dominant-baseline="central"
+    >
       <template v-for="i in size" :key="i">
-        <text :x="40 + (i - 1) * step" y="30">{{ 'ABCDEFGHJKLMNOPQRST'[i - 1] }}</text>
-        <text x="27" :y="44 + (i - 1) * step">{{ i }}</text>
+        <text :x="40 + (i - 1) * step" y="24">{{ 'ABCDEFGHJKLMNOPQRST'[i - 1] }}</text>
+        <text x="22" :y="40 + (i - 1) * step">{{ i }}</text>
       </template>
     </g>
     <g
@@ -272,40 +320,30 @@ function keydown(event: KeyboardEvent, point: number): void {
         pointer-events="none"
       >
         <ellipse
-          :cx="xy(p).x + 1"
-          :cy="xy(p).y + 2"
-          :rx="radius"
-          :ry="radius * 0.94"
-          fill="#27352630"
+          :cx="xy(p).x + radius * 0.14"
+          :cy="xy(p).y + radius * 0.18"
+          :rx="radius * 1.02"
+          :ry="radius * 0.98"
+          fill="#2d1d0940"
         />
         <circle
           :cx="xy(p).x"
           :cy="xy(p).y"
           :r="radius"
           :fill="`url(#${art}-${stone === 0 ? 'black' : 'white'})`"
-          :stroke="stone === 0 ? '#1d291e' : '#b7b6a1'"
-          stroke-width=".7"
+          :stroke="stone === 0 ? '#0b0f0d' : '#a59779'"
+          :stroke-width="stone === 0 ? '0.8' : '0.9'"
         />
-        <template v-if="last === p">
-          <circle
-            class="stone-last-ring"
-            :cx="xy(p).x"
-            :cy="xy(p).y"
-            :r="radius + Math.max(2.8, radius * 0.2)"
-            fill="none"
-            stroke="#c2603d"
-            stroke-width="2.6"
-          />
-          <circle
-            class="stone-last-mark"
-            :cx="xy(p).x"
-            :cy="xy(p).y"
-            :r="Math.max(4.2, radius * 0.28)"
-            :fill="stone === 0 ? '#fbf3d8' : '#22352a'"
-            stroke="#c2603d"
-            stroke-width="1"
-          />
-        </template>
+        <circle
+          v-if="last === p"
+          class="stone-last-mark"
+          :cx="xy(p).x"
+          :cy="xy(p).y"
+          :r="radius * 0.44"
+          fill="none"
+          :stroke="stone === 0 ? '#e8c468' : '#c44132'"
+          stroke-width="2.2"
+        />
       </g>
       <rect
         v-if="

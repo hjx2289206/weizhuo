@@ -364,16 +364,16 @@ const artworkId = `collection-cover-${useId()}`;
     </g>
     <g v-if="game === 'xiangqi'">
       <g transform="translate(64 12) rotate(-6 115 85)">
-        <rect width="232" height="180" rx="10" fill="#e4cc9c" stroke="#baa471" />
-        <rect x="9" y="9" width="214" height="162" rx="4" fill="#efdbb1" stroke="#c1a873" />
+        <rect width="232" height="180" rx="10" fill="#d5b377" stroke="#856332" stroke-width="1.2" />
+        <rect x="9" y="9" width="214" height="162" rx="4" fill="#f0dcad" stroke="#c7a164" />
         <path
           d="M20 20H212M20 36H212M20 52H212M20 68H212M20 84H212M20 104H212M20 120H212M20 136H212M20 152H212M20 168H212M20 20V168M212 20V168M44 20V84M68 20V84M92 20V84M116 20V84M140 20V84M164 20V84M188 20V84M44 104V168M68 104V168M92 104V168M116 104V168M140 104V168M164 104V168M188 104V168M92 20L140 52M140 20L92 52M92 136L140 168M140 136L92 168"
           fill="none"
-          stroke="#aa8e5c"
-          stroke-width=".8"
+          stroke="#7a5f3d"
+          stroke-width=".85"
         />
-        <text x="57" y="99" fill="#977a4b" font-size="12" font-family="Songti SC,serif">楚 河</text>
-        <text x="145" y="99" fill="#977a4b" font-size="12" font-family="Songti SC,serif">
+        <text x="57" y="99" fill="#6d5535" font-size="12" font-family="Songti SC,serif">楚 河</text>
+        <text x="145" y="99" fill="#6d5535" font-size="12" font-family="Songti SC,serif">
           汉 界
         </text>
       </g>
